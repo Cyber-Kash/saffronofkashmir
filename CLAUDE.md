@@ -6,13 +6,16 @@ Read this fully before touching anything. These rules protect a **live business 
 
 ## What this project is
 
-- A **static website** on GitHub Pages, behind Cloudflare. Domain: https://saffronofkashmir.com
-- **There is no server and no database.** You cannot run server-side code, store user data, or keep secrets in any file that ships in this repo.
+- A **static website** served by **Cloudflare Workers static assets**. Domain: https://saffronofkashmir.com. It moved off GitHub Pages on 14 Dec 2026. Workers Builds deploys every push to `main`, and every other branch gets its own preview link, locked behind Cloudflare Access.
+- **The pages are static. Server code is allowed in one place only:** the Worker in `worker/`, which answers `/api/*` and nothing else (`run_worker_first` in `wrangler.jsonc`). It arrives in run guide step P2-07. Until then there is no server code at all.
+- **One database, for orders only:** Cloudflare D1, named `sok-orders`, arriving in run guide step P2-09. Order data lives there, never in this repo and never in client-side code.
+- **Secrets never go in a file.** API keys and similar values are Worker secrets that the owner sets in the Cloudflare dashboard. Nothing in this repo may contain one.
+- **Hosting config lives in the repo root:** `wrangler.jsonc` (the Worker), `.assetsignore` (files never served), `_redirects` (every redirect) and `_headers` (security headers). Change them through a pull request like any other file.
 - All content lives in ONE file: `data/site-data.json` — the **single source of truth**.
 - `assets/admin/templates.js` turns that JSON into the site's HTML (pure functions: data → HTML strings).
 - `build.js` regenerates all output files from the JSON + templates. Run with `node build.js`.
 - `admin.html` + `assets/admin/admin.js` are a **browser-only** editor: it edits the JSON and commits the regenerated pages to GitHub via the GitHub API.
-- **The panel commits to `content`, never to `main`.** A workflow runs every check on that push and only then fast-forwards `main`, which is what GitHub Pages deploys. `main` carries a ruleset requiring the `verify` check, so a direct push from a browser is refused and always will be. The full model, and the one constraint it rests on, is in `docs/infrastructure.md` section 7.
+- **The panel commits to `content`, never to `main`.** A workflow runs every check on that push and only then fast-forwards `main`, which is what Workers Builds deploys. `main` carries a ruleset requiring the `verify` check, so a direct push from a browser is refused and always will be. The full model, and the one constraint it rests on, is in `docs/infrastructure.md` section 7.
 - If an older handoff document and the live `data/site-data.json` disagree on any value, **the JSON wins.**
 
 ---
@@ -78,8 +81,9 @@ in `templates.js` is the single gate, used by the page-emission loop, the index
 cards, the index JSON-LD, the sitemap and `llms.txt`. Add any new consumer to
 that helper rather than filtering again.
 
-`/products` (the file) and `/products/` (the directory) coexist; GitHub Pages
-serves the file. NEVER create `products/index.html`.
+`/products` (the file) and `/products/` (the directory) coexist. The Worker
+serves the file, because `html_handling` is `auto-trailing-slash`, and
+`/products/` redirects to `/products`. NEVER create `products/index.html`.
 
 ---
 
@@ -699,8 +703,8 @@ The admin panel is a single-page app. `SECTIONS` maps section keys to render fun
 
 ## Things you must NOT do on this project
 
-- Do not add a server, a database, or any server-side code.
-- Do not store user/customer data in this repo or in client-side code. Data capture goes to a third-party service the human names.
+- Do not add server-side code outside `worker/`, or Worker routes outside `/api/*`. Do not add any database other than the D1 order store above.
+- Do not store user/customer data in this repo or in client-side code. Orders go to D1 (run guide P2-09); newsletter signups go to Mailchimp.
 - Do not rebuild analytics that Google Analytics or Search Console already provide.
 - Do not add rating/review structured data (`aggregateRating`, review stars) unless real, displayed customer reviews exist — faking it breaks Google policy.
 - Do not create indexable Markdown copies of pages for "AI SEO" — duplicate content hurts rankings.
