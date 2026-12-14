@@ -1,0 +1,11 @@
+{
+  "name": "saffronofkashmir",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}
