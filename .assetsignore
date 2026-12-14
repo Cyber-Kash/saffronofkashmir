@@ -12,7 +12,7 @@ README.md
 build.js
 wrangler.jsonc
 docs/
-tools/
 _archive/
+.wrangler/
 node_modules/
 worker/
