@@ -1,0 +1,6 @@
+# How to report a security problem with saffronofkashmir.com (RFC 9116).
+# Renew the Expires date before it passes; the standard says under a year ahead.
+Contact: mailto:info@saffronofkashmir.com
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://saffronofkashmir.com/.well-known/security.txt
