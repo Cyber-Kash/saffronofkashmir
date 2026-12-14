@@ -106,11 +106,67 @@
   function siteUrl() {
     return String((S.data && S.data.brand.siteUrl) || '').replace(/\/+$/, '');
   }
-  function rawUrl(name) {
-    if (!name) return '';
-    if (S.demo) return encodeURI(name);
-    return 'https://raw.githubusercontent.com/' + S.cfg.owner + '/' + S.cfg.repo + '/' +
-      S.cfg.branch + '/' + encodeURIComponent(name);
+  /* Image previews are read through the GitHub contents API with the panel's
+     token and shown as blob: URLs.
+
+     They used to be addresses on GitHub's raw-file host. Those need no token
+     while the repository is public and stop working the day it goes private,
+     because a CSS background-image cannot send an Authorization header. The
+     API read keeps the old behaviour in every other way: it reads the panel's
+     own branch, so an image uploaded but not yet published still previews.
+
+     One request per image per session. Uploads and deletes drop their entry
+     (forgetPreview), so a replaced image does not keep showing the old one.
+     The blob is retyped from the extension because the raw media type can come
+     back as application/octet-stream, and an SVG with that type does not
+     render. Demo mode has no token and keeps its relative paths. */
+  const PREVIEW_TYPES = {
+    webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif'
+  };
+  const previewCache = new Map();
+
+  function previewKey(name) {
+    return S.cfg.owner + '/' + S.cfg.repo + '@' + S.cfg.branch + ':' + name;
+  }
+  function previewUrl(name) {
+    if (!name) return Promise.resolve('');
+    if (S.demo) return Promise.resolve(encodeURI(name));
+    const key = previewKey(name);
+    if (!previewCache.has(key)) {
+      const ext = String(name).toLowerCase().split('.').pop();
+      const p = fetch('https://api.github.com' + repoPath(name) + '?ref=' + encodeURIComponent(S.cfg.branch), {
+        headers: { 'Authorization': 'Bearer ' + S.cfg.token, 'Accept': 'application/vnd.github.raw' }
+      }).then(res => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.blob();
+      }).then(b => URL.createObjectURL(new Blob([b], { type: PREVIEW_TYPES[ext] || b.type })))
+        .catch(() => { previewCache.delete(key); return ''; });
+      previewCache.set(key, p);
+    }
+    return previewCache.get(key);
+  }
+  function forgetPreview(name) {
+    if (!name || S.demo) return;
+    const key = previewKey(name);
+    const p = previewCache.get(key);
+    previewCache.delete(key);
+    if (p) p.then(u => { if (u) URL.revokeObjectURL(u); });
+  }
+  /* Paint one element's background from its data-preview filename. The name
+     is checked again when the image arrives, so a slow read cannot paint a
+     picture the field no longer names. */
+  function showPreview(el, name) {
+    name = String(name || '').trim();
+    el.setAttribute('data-preview', name);
+    if (!name) { el.style.backgroundImage = ''; return; }
+    previewUrl(name).then(u => {
+      if (el.getAttribute('data-preview') !== name) return;
+      el.style.backgroundImage = u ? 'url("' + u + '")' : '';
+    });
+  }
+  function hydratePreviews(root) {
+    $$('[data-preview]', root).forEach(el => showPreview(el, el.getAttribute('data-preview')));
   }
 
   /* base64 <-> utf8 */
@@ -301,10 +357,9 @@
   function imgField(label, path, o) {
     o = o || {};
     const val = getPath(S.data, path) || '';
-    const bg = val ? ' style="background-image:url(\'' + A(rawUrl(val)) + '\')"' : '';
     return '<div class="f"><label>' + label + '</label>' +
       '<div class="imgfield">' +
-      '<div class="thumb" data-thumb-for="' + path + '"' + bg + '>' + (val ? '' : 'no image') + '</div>' +
+      '<div class="thumb" data-thumb-for="' + path + '" data-preview="' + A(val) + '">' + (val ? '' : 'no image') + '</div>' +
       '<div class="grow"><div class="row">' +
       '<input data-path="' + path + '" data-img value="' + A(val) + '" placeholder="filename.webp">' +
       '<button class="btn btn-outline btn-sm" data-action="upload" data-path="' + path + '" type="button">Upload</button>' +
@@ -1627,10 +1682,11 @@
       if (!imgs.length) { grid.innerHTML = '<div style="color:var(--muted);">No images in the repository root yet.</div>'; return; }
       grid.innerHTML = imgs.map(x =>
         '<div class="media-cell">' +
-        '<div class="imgbox" style="background-image:url(\'' + A(rawUrl(x.name)) + '?v=' + Date.now() + '\')"></div>' +
+        '<div class="imgbox" data-preview="' + A(x.name) + '"></div>' +
         '<div class="nm"><span>' + A(x.name) + '</span>' +
         '<button type="button" title="Copy filename" data-action="copy-name" data-name="' + A(x.name) + '">copy</button>' +
         '</div></div>').join('');
+      hydratePreviews(grid);
     } catch (e) {
       grid.innerHTML = '<div style="color:var(--danger);">Could not list images: ' + A(e.message) + '</div>';
     }
@@ -1668,11 +1724,12 @@
         'Deleting one removes it from the repository (publish history keeps a copy). Double-check before deleting.</div></div>' +
         '<div class="media-grid">' + unused.map(x =>
           '<div class="media-cell">' +
-          '<div class="imgbox" style="background-image:url(\'' + A(rawUrl(x.name)) + '?v=' + Date.now() + '\')"></div>' +
+          '<div class="imgbox" data-preview="' + A(x.name) + '"></div>' +
           '<div class="nm"><span>' + A(x.name) + '</span>' +
           '<button type="button" class="del" title="Delete from repository" data-action="delete-image" data-name="' +
           A(x.name) + '" data-sha="' + A(x.sha) + '">delete</button>' +
           '</div></div>').join('') + '</div>';
+      hydratePreviews(panel);
     } catch (e) {
       panel.innerHTML = '<div class="banner"><div class="grow" style="color:var(--danger);">Could not scan images: ' + A(e.message) + '</div></div>';
     }
@@ -1899,12 +1956,14 @@
     S.section = sec || S.section;
     $$('#sidenav button').forEach(b => b.classList.toggle('active', b.dataset.sec === S.section));
     $('#panel').innerHTML = SECTIONS[S.section]();
+    hydratePreviews($('#panel'));
     if (S.section === 'media') loadMedia();
     window.scrollTo(0, 0);
   }
   function rerender() {                      // keep scroll position on structural edits
     const y = window.scrollY;
     $('#panel').innerHTML = SECTIONS[S.section]();
+    hydratePreviews($('#panel'));
     if (S.section === 'media') loadMedia();
     window.scrollTo(0, y);
   }
@@ -1937,7 +1996,7 @@
       const th = $('[data-thumb-for="' + el.dataset.path + '"]');
       if (th) {
         const v = el.value.trim();
-        th.style.backgroundImage = v ? 'url("' + rawUrl(v).replace(/"/g, '\\"') + '")' : '';
+        showPreview(th, v);
         th.textContent = v ? '' : 'no image';
       }
     }
@@ -2072,7 +2131,7 @@
         if (!confirm('Delete “' + nm + '” from the repository? This cannot be undone from here (the file stays in your Git history).')) break;
         toast('Deleting ' + nm + '…', 60000);
         deleteFile(nm, t.dataset.sha, 'Delete unused image ' + nm + ' via site admin').then(
-          () => { toast('Deleted ' + nm + ' ✓'); findUnusedImages(); loadMedia(); },
+          () => { forgetPreview(nm); toast('Deleted ' + nm + ' ✓'); findUnusedImages(); loadMedia(); },
           (err) => toast('Could not delete: ' + err.message));
         break;
       }
@@ -2145,6 +2204,7 @@
         sha = cur.sha;
       } catch (err) { if (err.status !== 404) throw err; }
       await putFile(name, b64, 'Upload image ' + name + ' via site admin', sha);
+      forgetPreview(name);
       if (S.pendingImagePath && S.pendingImagePath !== '@media') {
         setPath(S.data, S.pendingImagePath, name);
         markDirty();
