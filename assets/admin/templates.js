@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '4a144cb78534';
+  var BUILD_ID = '876f6cb38c70';
 
   /* ---------- helpers ---------- */
 
@@ -84,6 +84,16 @@
     // existing copy contains a backtick, so no current output changes.
     out = out.replace(/`([^`\n]+)`/g, '<code>$1</code>');
     return out;
+  }
+
+  /* Wrap every "AED <amount>" in already-escaped HTML in the same
+     <span data-price> that product cards use, so main.js converts it when the
+     visitor's currency changes. Used for copy that states prices in words: the
+     hero button and the homepage FAQ answers. JSON-LD keeps the plain AED text
+     through plainMd. Any AED amount in that copy converts, so keep non-price
+     AED figures out of it, or they will be converted with the currency markup. */
+  function priceSpans(html) {
+    return String(html).replace(/AED (\d+(?:\.\d+)?)/g, '<span data-price="$1">AED $1</span>');
   }
 
   // Plain-text version of mini-markdown (for JSON-LD).
@@ -492,7 +502,11 @@
       '  <meta name="robots" content="index, follow">\n' +
       '  <link rel="canonical" href="' + esc(url) + '">\n' +
       '  <link rel="alternate" hreflang="en" href="' + esc(url) + '">\n\n' +
-      '  <meta property="og:type" content="website">\n' +
+      '  <meta property="og:type" content="' + esc(page.ogType || 'website') + '">\n' +
+      /* Product pages say og:type product and carry the price, so link previews
+         and Meta's catalog read them as products. Everything else stays website. */
+      (page.ogPrice ? '  <meta property="product:price:amount" content="' + esc(page.ogPrice) + '">\n' +
+        '  <meta property="product:price:currency" content="' + esc(b.baseCurrency || 'AED') + '">\n' : '') +
       '  <meta property="og:site_name" content="' + esc(b.name) + '">\n' +
       '  <meta property="og:locale" content="en_US">\n' +
       '  <meta property="og:title" content="' + esc(s.ogTitle) + '">\n' +
@@ -578,7 +592,7 @@
     return '<footer class="site-footer">\n' +
       '  <div class="container footer-grid">\n' +
       '    <div>\n' +
-      '      <img src="' + esc(asset(b.logo)) + '" alt="' + esc(b.name) + ' logo" width="120" height="40" loading="lazy">\n' +
+      '      <img src="' + esc(asset(b.logo)) + '" alt="' + esc(b.name) + ' logo" width="120" height="120" loading="lazy">\n' +
       '      <p>' + esc(f.about) + '</p>\n' +
       socialLinksHtml(b) +
       '    </div>\n' +
@@ -713,7 +727,7 @@
       '        <h1>' + esc(h.title) + '</h1>\n' +
       '        <p class="lead">' + esc(h.lead) + '</p>\n' +
       '        <div class="hero-cta">\n' +
-      '          <a class="btn btn-primary" href="' + esc(pageUrl(h.primaryCta.href)) + '">' + esc(ctaLabel) + '</a>\n' +
+      '          <a class="btn btn-primary" href="' + esc(pageUrl(h.primaryCta.href)) + '">' + priceSpans(esc(ctaLabel)) + '</a>\n' +
       '          <a class="btn btn-whatsapp"' + waAttrs(b) + ' data-wa-pos="hero" target="_blank" rel="noopener">\n' +
       '            ' + WA_SVG + '\n            ' + esc(h.waCtaLabel) + '\n          </a>\n' +
       '        </div>\n' +
@@ -728,7 +742,11 @@
     const why =
       '\n  <!-- Why us -->\n  <section class="section-alt">\n    <div class="container">\n' +
       '      <span class="eyebrow">' + esc(w.eyebrow) + '</span>\n' +
-      '      <h2>' + esc(w.heading) + '</h2>\n      <div class="grid-4">\n' +
+      /* Six cards in four columns left two alone on the second row. Three
+         columns when the count divides by three and not by four (3, 6, 9);
+         four otherwise. Counts like 5 or 7 leave a short row either way. */
+      '      <h2>' + esc(w.heading) + '</h2>\n      <div class="' +
+        (w.cards.length % 3 === 0 && w.cards.length % 4 !== 0 ? 'grid-3' : 'grid-4') + '">\n' +
       w.cards.map(function (c) {
         return '        <div class="card feature-card">\n' +
           '          <div class="feature-icon" aria-hidden="true">' + esc(c.icon) + '</div>\n' +
@@ -809,7 +827,7 @@
       '      <div class="faq" style="max-width:760px;">\n' +
       fq.items.map(function (f) {
         return '        <details>\n          <summary>' + esc(f.q) + '</summary>\n' +
-          '          <p>' + inlineMd(b, f.a) + '</p>\n        </details>';
+          '          <p>' + priceSpans(inlineMd(b, f.a)) + '</p>\n        </details>';
       }).join('\n') +
       '\n      </div>\n' +
       guaranteeBlock(data) +
@@ -819,7 +837,7 @@
     const c = data.contact;
     const waContactLines = (b.whatsappNumbers && b.whatsappNumbers.length)
       ? b.whatsappNumbers.map(function(wn) {
-          return '        <li>💬 WhatsApp (' + esc(wn.market) + '): <a href="https://wa.me/' + esc(wn.number) + '" data-wa-pos="contact" target="_blank" rel="noopener">+' + esc(wn.number) + '</a></li>';
+          return '        <li><span aria-hidden="true">💬</span> WhatsApp (' + esc(wn.market) + '): <a href="https://wa.me/' + esc(wn.number) + '" data-wa-pos="contact" target="_blank" rel="noopener">+' + esc(wn.number) + '</a></li>';
         }).join('\n') + '\n'
       : '';
     const contact =
@@ -827,13 +845,13 @@
       '      <div>\n        <h2>' + esc(c.heading) + '</h2>\n' +
       '        <p>' + esc(c.text) + '</p>\n      </div>\n' +
       '      <ul class="contact-list">\n' +
-      '        <li>📞 Phone: <a href="tel:' + esc(b.phoneTel) + '">' + esc(b.phoneDisplay) + '</a></li>\n' +
+      '        <li><span aria-hidden="true">📞</span> Phone: <a href="tel:' + esc(b.phoneTel) + '">' + esc(b.phoneDisplay) + '</a></li>\n' +
       waContactLines +
-      '        <li>✉️ Email: <a href="mailto:' + esc(b.email) + '">' + esc(b.email) + '</a></li>\n' +
+      '        <li><span aria-hidden="true">✉️</span> Email: <a href="mailto:' + esc(b.email) + '">' + esc(b.email) + '</a></li>\n' +
       (socialByName(b, 'Instagram')
-        ? '        <li>📸 Instagram: <a href="' + esc(socialByName(b, 'Instagram').url) + '" target="_blank" rel="noopener">@' + esc(socialHandle(socialByName(b, 'Instagram').url)) + '</a></li>\n'
+        ? '        <li><span aria-hidden="true">📸</span> Instagram: <a href="' + esc(socialByName(b, 'Instagram').url) + '" target="_blank" rel="noopener">@' + esc(socialHandle(socialByName(b, 'Instagram').url)) + '</a></li>\n'
         : '') +
-      '        <li>📍 Origin: ' + esc(c.originLine) + '</li>\n' +
+      '        <li><span aria-hidden="true">📍</span> Origin: ' + esc(c.originLine) + '</li>\n' +
       '      </ul>\n    </div>\n  </section>\n';
 
     return head(data, { seoKey: 'home', file: 'index.html', jsonLd: jsonLd }, { appleIcon: true, preload: h.image }) +
@@ -1130,12 +1148,16 @@
       '      <h2>More from ' + esc(b.name) + '</h2>\n      <ul class="related-products">\n' +
       others.map(function (x) {
         var xv = productView(x);
-        return '        <li><a href="' + productHref(x) + '">' + esc(xv.name) + ' - AED ' + esc(xv.price) + '</a></li>';
+        return '        <li><a href="' + productHref(x) + '">' + esc(xv.name) + ' - <span data-price="' + esc(xv.price) + '">AED ' + esc(xv.price) + '</span></a></li>';
       }).join('\n') +
       '\n      </ul>\n      <p><a href="' + pageUrl('products.html') + '">← Back to all products</a></p>\n' +
       '    </div>\n  </section>\n';
 
-    return head(data, { seo: seo, url: url, ogImage: p.image, jsonLd: productDetailLd(data, p) }, { appleIcon: true }) +
+    return head(data, {
+      seo: seo, url: url, ogImage: p.image, jsonLd: productDetailLd(data, p), ogType: 'product',
+      // Same price as the Offer in productDetailLd: the sale price while a sale runs.
+      ogPrice: String(pv.sale && typeof pv.sale.price === 'number' ? pv.sale.price : pv.price)
+    }, { appleIcon: true }) +
       header(data, 'products.html') +
       '\n<main id="main">\n' + breadcrumbs(pv.name, { label: 'Products', href: 'products.html' }) +
       hero + related + '</main>\n\n' +

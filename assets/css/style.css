@@ -430,5 +430,4 @@ details.read-more h3 { font-size: 18px; color: var(--burgundy); margin-top: 18px
   .card, details { border: none; box-shadow: none; }
   details > * { display: block; }
   details summary { display: none; }
-  .printing details { open: true; }
 }

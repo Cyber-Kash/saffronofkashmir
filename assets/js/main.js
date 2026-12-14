@@ -403,11 +403,19 @@
       var consentEl = form.querySelector('[name="consent"]');
       var msgEl = form.querySelector('.sok-overlay-msg');
       var submitBtn = form.querySelector('[type="submit"]');
-      if (!consentEl.checked) { msgEl.textContent = 'Please tick the box to continue.'; return; }
+      // The form is novalidate so the popup keeps its own messages; check the
+      // address here, or an empty or malformed one goes to Mailchimp anyway.
+      var email = (emailEl.value || '').trim();
+      if (!email || !emailEl.checkValidity()) {
+        msgEl.textContent = 'Please enter a valid email address.';
+        emailEl.focus();
+        return;
+      }
+      if (!consentEl.checked) { msgEl.textContent = 'Please tick the box to continue.'; consentEl.focus(); return; }
       msgEl.textContent = '';
       submitBtn.disabled = true;
       var url = form.dataset.endpoint.replace('/post?', '/post-json?') +
-        '&EMAIL=' + encodeURIComponent(emailEl.value) + '&c=sokMcCb';
+        '&EMAIL=' + encodeURIComponent(email) + '&c=sokMcCb';
       window.sokMcCb = function (res) {
         if (res.result === 'success') {
           form.style.display = 'none';
@@ -438,6 +446,15 @@
       var clone = card.cloneNode(true);
       clone.querySelectorAll('details').forEach(function (d) { d.open = true; });
       var win = window.open('', '_blank', 'width=800,height=900');
+      if (!win) {
+        // A popup blocker returned null. Print the page instead, with this
+        // recipe's sections open, then close the ones that were closed.
+        var shut = [];
+        card.querySelectorAll('details').forEach(function (d) { if (!d.open) { d.open = true; shut.push(d); } });
+        window.print();
+        shut.forEach(function (d) { d.open = false; });
+        return;
+      }
       win.document.write('<html><head><title>Recipe — Saffron of Kashmir</title>' +
         '<style>body{font-family:Georgia,serif;max-width:640px;margin:24px auto;padding:0 16px;color:#222;line-height:1.6}' +
         'img,button,.btn,.print-btn,summary{display:none}h4{text-transform:uppercase;font-size:13px;letter-spacing:.06em;color:#A8842F}</style>' +
