@@ -10,7 +10,8 @@
   --muted:    #6B5F50;   /* secondary text */
   --burgundy: #6B1A2A;   /* brand primary */
   --burgundy-dark: #541320;
-  --gold:     #A8842F;   /* brand accent (AA on cream) */
+  --gold:     #A8842F;   /* brand accent: borders, focus rings, icons. 3.30:1 on cream, too light for small text */
+  --gold-text: #82641E;  /* gold for text and text backgrounds: 5.22:1 on cream, 5.54:1 with white */
   --saffron:  #C2660E;   /* price highlight */
   --border:   #E7DECB;
   --wa-green: #107C41;   /* WhatsApp button, AA contrast */
@@ -53,9 +54,14 @@ section { padding: 56px 0; }
 .section-sub { color: var(--muted); max-width: 640px; margin: 0 0 32px; }
 .eyebrow {
   display: block; font-size: 13px; font-weight: 600; letter-spacing: .08em;
-  text-transform: uppercase; color: var(--gold); margin-bottom: 8px;
+  text-transform: uppercase; color: var(--gold-text); margin-bottom: 8px;
 }
 .center { text-align: center; }
+/* Hidden on screen, still read by screen readers (labels for placeholder-only fields). */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 .center .section-sub { margin-left: auto; margin-right: auto; }
 
 /* Skip link (accessibility) */
@@ -207,7 +213,7 @@ table.compare { width: 100%; border-collapse: collapse; background: var(--white)
 /* Steps (how to order / identify) */
 .step { position: relative; padding-left: 0; }
 .step-num {
-  display: inline-flex; width: 34px; height: 34px; border-radius: 50%; background: var(--gold);
+  display: inline-flex; width: 34px; height: 34px; border-radius: 50%; background: var(--gold-text);
   color: #fff; font-weight: 700; align-items: center; justify-content: center; margin-bottom: 10px;
 }
 .step p { color: var(--muted); font-size: 15px; margin: 0; }
@@ -237,7 +243,7 @@ details.recipe-detail summary {
 }
 details.recipe-detail summary::after { content: " ▸"; }
 details.recipe-detail[open] summary::after { content: " ▾"; }
-.recipe-detail h4 { margin: 14px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--gold); }
+.recipe-detail h4 { margin: 14px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--gold-text); }
 .recipe-detail ul, .recipe-detail ol { margin: 0; padding-left: 22px; font-size: 15px; }
 .recipe-detail li { margin-bottom: 6px; }
 .recipe-tip { background: #FFF7E8; border-left: 3px solid var(--gold); padding: 10px 14px; font-size: 14.5px; margin-top: 14px; border-radius: 0 6px 6px 0; }

@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '880df6f4de71';
+  var BUILD_ID = '4201b1afe93d';
 
   /* ---------- helpers ---------- */
 
@@ -464,7 +464,8 @@
       '    <p class="sok-overlay-text">' + esc(ov.text) + '</p>\n' +
       (ov.discountText ? '    <p class="sok-overlay-discount">' + esc(ov.discountText) + '</p>\n' : '') +
       '    <form class="sok-overlay-form" data-mc-form data-endpoint="' + esc(ov.formEndpoint) + '" novalidate>\n' +
-      '      <input type="email" name="EMAIL" data-mc-email required autocomplete="email" placeholder="Your email address">\n' +
+      '      <label for="sok-ov-email" class="sr-only">Email address</label>\n' +
+      '      <input type="email" id="sok-ov-email" name="EMAIL" data-mc-email required autocomplete="email" placeholder="Your email address">\n' +
       (honeypot ? '      <div style="position:absolute;left:-5000px;" aria-hidden="true"><input type="text" name="' + esc(honeypot) + '" tabindex="-1" value=""></div>\n' : '') +
       '      <label class="sok-overlay-consent"><input type="checkbox" name="consent" required>\n' +
       '        I agree to receive occasional emails from ' + esc(data.brand.name) + '.\n' +
@@ -658,7 +659,11 @@
              authority here and it says orders go to India, the six Gulf markets
              named below, and most other countries on request, excluding the
              European Union and the United Kingdom. Listing only the seven
-             claimed a narrower service area than the site actually offers. */
+             claimed a narrower service area than the site actually offers.
+             It uses the India number, because main.js sends every visitor
+             outside the six Gulf markets to the India line (owner decision,
+             14 Dec 2026). Before that date it named the UAE number, so the
+             schema and the buttons disagreed for the rest of the world. */
           contactPoint: (function () {
             var n = waNumbers(b);
             var pts = (b.whatsappNumbers || []).map(function (wn) {
@@ -673,11 +678,11 @@
                 email: b.email
               };
             });
-            if (n.uae) {
+            if (n.india) {
               pts.push({
                 '@type': 'ContactPoint',
-                contactType: 'customer support',
-                telephone: '+' + n.uae,
+                contactType: 'sales',
+                telephone: '+' + n.india,
                 areaServed: 'Worldwide, excluding the European Union and the United Kingdom',
                 email: b.email
               });
