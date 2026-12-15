@@ -423,6 +423,26 @@ details.read-more h3 { font-size: 18px; color: var(--burgundy); margin-top: 18px
   .checker, .checker * { transition: none !important; animation: none !important; }
 }
 
+/* Consent banner (run guide P2-07), shown by main.js only to visitors in the
+   EU, EEA, UK and Switzerland. A bar along the bottom rather than a page
+   cover, so it never hides content on a phone. Above the floating WhatsApp
+   button, below the discount overlay. */
+.sok-consent {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 150;
+  max-width: 760px; margin: 0 auto; padding: 14px 16px;
+  background: var(--white); color: var(--ink); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  font-size: 14.5px; line-height: 1.5;
+}
+.sok-consent p { margin: 0; flex: 1 1 320px; }
+.sok-consent-btns { display: flex; gap: 10px; flex: 0 0 auto; }
+.sok-consent .btn { padding: 9px 16px; }
+@media (max-width: 560px) {
+  .sok-consent-btns { width: 100%; }
+  .sok-consent .btn { flex: 1 1 0; justify-content: center; }
+}
+
 @media print {
   .site-header, .site-footer, .float-wa, .back-top, .btn, .filter-bar,
   .breadcrumbs, .print-btn, .hero-cta, .contact-strip { display: none !important; }

@@ -13,10 +13,24 @@
   <meta property="og:url" content="https://saffronofkashmir.com/privacy-policy">
   <link rel="icon" type="image/webp" href="/logoback-1.webp">
   <link rel="stylesheet" href="/assets/css/style.css">
+  <script>window.sokConsent={"regions":["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH"],"fb":"1140202034977517"};</script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-9569ES4LBP"></script>
   <script>
-    window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-    gtag('js',new Date());gtag('config','G-9569ES4LBP');
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',region:window.sokConsent.regions,wait_for_update:500});
+    gtag('consent', 'default', {analytics_storage:'granted',ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});
+    try {
+      var sokC = /[?&]consent_test=EU\b/.test(location.search) ? 'denied' : localStorage.getItem('sok_consent');
+      if (sokC === 'granted' || sokC === 'denied') gtag('consent', 'update', {analytics_storage:sokC,ad_storage:sokC,ad_user_data:sokC,ad_personalization:sokC});
+    } catch (e) {}
+    gtag('js', new Date());
+    gtag('config', 'G-9569ES4LBP');
+  </script>
+  <script>
+    !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[]}(window);
   </script>
   <script type="application/ld+json">
   {
@@ -77,7 +91,7 @@
   <section style="padding-top:24px;">
     <div class="container" style="max-width:760px;">
       <h1>Privacy Policy</h1>
-      <p style="color:var(--muted);font-size:14px;">Last updated: 22 September 2026</p>
+      <p style="color:var(--muted);font-size:14px;">Last updated: 16 December 2026</p>
 
       <p>This policy explains what personal data we collect, why, and what you can do about it. It is written to the Digital Personal Data Protection Act 2023 and the DPDP Rules 2025.</p>
       <p>We are the Data Fiduciary for the data described here.</p>
@@ -92,7 +106,7 @@
       <h2>What we collect</h2>
       <p><strong>When you order.</strong> Your name, phone number and delivery address, given to us over WhatsApp. We need these to send you saffron. WhatsApp is operated by Meta and your messages are governed by their own privacy terms as well as this one.</p>
       <p><strong>When you subscribe.</strong> Your email address, if you sign up for our discount offer. Held by Mailchimp.</p>
-      <p><strong>When you browse.</strong> Your approximate country, taken from your IP address by ipapi.co so we can show prices in your currency and route you to the right WhatsApp number. Plus the usual analytics on which pages you visit, how you arrived, and what device you use.</p>
+      <p><strong>When you browse.</strong> Your approximate country, which Cloudflare, our host, reads from your connection. We use it to show prices in your currency, route you to the right WhatsApp number, and show the cookie banner where it applies. No other company is asked. Plus the usual analytics on which pages you visit, how you arrived, and what device you use.</p>
       <p>We do not collect payment card details. We do not run a checkout.</p>
 
       <h2>Who processes it</h2>
@@ -101,8 +115,7 @@
         <li><strong>Meta Pixel</strong> (Meta Platforms): advertising measurement</li>
         <li><strong>Cloudflare Web Analytics</strong> (Cloudflare): page view counts, added at the edge and without cookies</li>
         <li><strong>Mailchimp</strong> (Intuit): email list</li>
-        <li><strong>ipapi.co</strong>: country lookup from IP address</li>
-        <li><strong>GitHub Pages and Cloudflare</strong>: hosting and delivery, including server logs</li>
+        <li><strong>Cloudflare</strong>: hosting and delivery, the country lookup, and server logs</li>
       </ul>
       <p>Some of these store or process data outside India.</p>
 
@@ -112,14 +125,16 @@
         <li><code>_ga</code> and <code>_ga_9569ES4LBP</code>: Google Analytics, to recognise a returning browser</li>
         <li><code>_fbp</code>: Meta Pixel, for advertising measurement</li>
       </ul>
+      <p>If you visit from the EU, the EEA, the UK or Switzerland, these cookies are set only after you choose Accept in the banner. If you choose Decline, Google Analytics sends only cookie-free measurements and the Meta Pixel does not load at all.</p>
       <p>Browser storage that does a similar job, set by this site:</p>
       <ul>
         <li><code>sok_currency</code> and <code>sok_country</code>: your currency and region</li>
         <li><code>sok_overlay_seen</code> and <code>sok_overlay_done</code>: whether you have seen the discount popup</li>
+        <li><code>sok_consent</code>: your answer to the cookie banner</li>
         <li>an order reference code, generated in your browser so we can tell which orders came from where</li>
       </ul>
       <p>Meta's script also stores <code>lastExternalReferrer</code> and <code>lastExternalReferrerTime</code>: the site you arrived from, and when.</p>
-      <p>Clearing your browser data removes all of these.</p>
+      <p>Clearing your browser data removes all of these. It also clears your cookie answer, so the banner shows again and you can choose differently.</p>
 
       <h2>Why we use it</h2>
       <ul>

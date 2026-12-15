@@ -212,6 +212,23 @@
     });
   });
 
+  // The visitor's country, from the site's own Worker (/api/geo, run guide
+  // P2-07). Cloudflare already knows it, so no third party sees the visitor's
+  // IP address. One request per page at most: the currency switcher and the
+  // consent banner share this promise. Resolves to a two-letter code or null.
+  var GEO = (function () {
+    var p = null;
+    return function () {
+      if (!p) {
+        p = fetch('/api/geo', { credentials: 'omit', cache: 'no-store' })
+          .then(function (r) { if (!r.ok) throw new Error('geo ' + r.status); return r.json(); })
+          .then(function (d) { return (d && typeof d.country === 'string') ? d.country : null; })
+          .catch(function () { return null; });
+      }
+      return p;
+    };
+  })();
+
   // Currency switcher and WhatsApp routing.
   // One geo lookup serves both. Currency goes to sok_currency, country to
   // sok_country. There is deliberately no second geolocation call.
@@ -235,7 +252,7 @@
     // the catch-all, so picking it leaves the current routing alone.
     var CURRENCY_COUNTRY = { INR: 'IN', AED: 'AE', SAR: 'SA', QAR: 'QA', OMR: 'OM' };
 
-    // Timezone fallback for when ipapi is unreachable or over its daily cap.
+    // Timezone fallback for when /api/geo fails or cannot tell.
     // Resolves to real country codes so currency and routing both stay correct.
     var TZ_COUNTRY = {
       'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN',
@@ -325,17 +342,14 @@
         var c = countryFromTimezone();
         if (c) resolved(c);          // otherwise fall through to the existing default
       }
-      var timer = setTimeout(fallback, 3000);   // ipapi hung, blocked, or over its cap
-      fetch('https://ipapi.co/json/')
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (done) return;
-          if (!d || !d.country_code) throw new Error('no country in response');
-          done = true;
-          clearTimeout(timer);
-          resolved(d.country_code);
-        })
-        .catch(function () { clearTimeout(timer); fallback(); });
+      var timer = setTimeout(fallback, 1500);   // /api/geo is same-origin; 1.5 s means it is down
+      GEO().then(function (country) {
+        if (done) return;
+        if (!country) { clearTimeout(timer); fallback(); return; }
+        done = true;
+        clearTimeout(timer);
+        resolved(country);
+      });
     }
 
     var savedCountry = localStorage.getItem(COUNTRY);
@@ -352,6 +366,89 @@
         if (c) setCountry(c);          // USD is unmapped, so it leaves routing as it is
       });
     }
+  })();
+
+
+  // Consent banner (run guide P2-07). The region list and the Pixel id come
+  // from window.sokConsent, written into every page by templates.js, so the
+  // countries live in one place. GA4 already loaded with Consent Mode
+  // defaults; this module records the choice, updates GA4 and starts the
+  // Meta Pixel once consent is known to be granted. Outside the listed
+  // regions consent is granted at once and no banner shows.
+  (function () {
+    var cfg = window.sokConsent;
+    if (!cfg) return;
+    var KEY = 'sok_consent';
+    var pixelStarted = false;
+
+    function startPixel() {
+      if (pixelStarted || !cfg.fb || typeof window.fbq !== 'function') return;
+      pixelStarted = true;
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      document.head.appendChild(s);
+      window.fbq('init', cfg.fb);
+      window.fbq('track', 'PageView');
+    }
+    // P2-08 reads this to send Lead only where the Pixel is allowed to run.
+    window.sokPixelOn = function () { return pixelStarted; };
+
+    function updateGa(state) {
+      if (typeof window.gtag !== 'function') return;
+      window.gtag('consent', 'update', {
+        analytics_storage: state, ad_storage: state, ad_user_data: state, ad_personalization: state
+      });
+    }
+
+    function choose(state) {
+      try { localStorage.setItem(KEY, state); } catch (e) { /* private mode */ }
+      updateGa(state);
+      if (state === 'granted') startPixel();
+    }
+
+    function inRegion(country) {
+      if (country) return cfg.regions.indexOf(country) !== -1;
+      // No country from /api/geo: fall back on the clock. A European time
+      // zone gets the banner; anything else is treated as outside the list.
+      try { return /^Europe\//.test(Intl.DateTimeFormat().resolvedOptions().timeZone); }
+      catch (e) { return false; }
+    }
+
+    function showBanner() {
+      if (document.querySelector('.sok-consent')) return;
+      var box = document.createElement('div');
+      box.className = 'sok-consent';
+      box.setAttribute('role', 'region');
+      box.setAttribute('aria-label', 'Cookie choice');
+      box.innerHTML =
+        '<p>We use Google Analytics and the Meta Pixel to see which pages help people and to measure our ads. ' +
+        'They only set cookies if you accept. <a href="/privacy-policy">Privacy policy</a></p>' +
+        '<div class="sok-consent-btns">' +
+        '<button type="button" class="btn btn-outline" data-consent="denied">Decline</button>' +
+        '<button type="button" class="btn btn-primary" data-consent="granted">Accept</button>' +
+        '</div>';
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-consent]');
+        if (!b) return;
+        choose(b.getAttribute('data-consent'));
+        box.parentNode.removeChild(box);
+      });
+      document.body.appendChild(box);
+    }
+
+    var forced = /[?&]consent_test=EU\b/.test(location.search);
+    var stored = null;
+    try { stored = localStorage.getItem(KEY); } catch (e) { /* private mode */ }
+
+    if (forced) { showBanner(); return; }
+    if (stored === 'granted') { startPixel(); return; }
+    if (stored === 'denied') return;
+
+    GEO().then(function (country) {
+      if (inRegion(country)) showBanner();
+      else startPixel();   // consent defaults are already granted here; nothing is stored
+    });
   })();
 
   // First-visit discount overlay
