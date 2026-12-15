@@ -631,9 +631,10 @@ Current modules, in source order:
 4. **Order attribution** — first touch wins: the source that brought a visitor here is recorded once and never overwritten, so a repeat buyer keeps one ref across sessions. Stores a source label, landing path, timestamp and random code in this browser only. No IP, no fingerprint, no third-party request. Stamps the ref onto `wa.me` links that already carry a message, idempotently; links with no message of their own are left alone
 5. **WhatsApp conversion tracking** — delegated click on `a[href*="wa.me"]` → `gtag('event', 'whatsapp_click', { item })`
 6. **Social profile click tracking**
-7. **Currency switcher and WhatsApp routing** — one geo lookup via `https://ipapi.co/json/` serves both. Currency to `localStorage` key `sok_currency`, country to `sok_country`, and deliberately no second geolocation call. Timezone fallback when ipapi is unreachable or over its daily cap. Applies `Intl.NumberFormat` to all `[data-price]` elements, and swaps routed WhatsApp hrefs to the number for that country, re-stamping the attribution ref the swap would otherwise drop
+7. **Currency switcher and WhatsApp routing** — one geo lookup via the site's own `/api/geo` (`worker/index.js`, run guide P2-07) serves both, shared with the consent banner through one promise (`GEO()`). Currency to `localStorage` key `sok_currency`, country to `sok_country`, and deliberately no second geolocation call. Timezone fallback when `/api/geo` fails or cannot tell. Applies `Intl.NumberFormat` to all `[data-price]` elements, and swaps routed WhatsApp hrefs to the number for that country, re-stamping the attribution ref the swap would otherwise drop
 8. **First-visit discount overlay** — 4 s delay OR first scroll trigger; `sessionStorage` key `sok_overlay_seen`; `localStorage` key `sok_overlay_done`; JSONP Mailchimp submit (endpoint `/post?` → `/post-json?` + `&c=sokMcCb`); ESC + backdrop dismiss. Phone-width viewports never open it
 9. **Print a single recipe** — opens its `details`, prints, restores
+10. **Consent banner** — for the EU, EEA, UK and Switzerland only. The country list lives once, in `CONSENT_REGIONS` in `templates.js`, written into every page as `window.sokConsent`. GA4 starts with Consent Mode v2 defaults (denied in those regions); the Meta Pixel is only a queue until this module grants consent, then it loads `fbevents.js` and sends PageView. Choice in `localStorage` key `sok_consent`. `?consent_test=EU` forces the banner
 
 ### Country → currency mapping (in main.js)
 ```
@@ -696,7 +697,8 @@ The admin panel is a single-page app. `SECTIONS` maps section keys to render fun
 | Admin Dashboard | `admin.js`, `admin.html` | Stats, content QA, quick links |
 | First-visit discount overlay | `templates.js`, `main.js`, `style.css`, `admin.js`, `admin.html`, `data/site-data.json` | Mailchimp JSONP; currently **enabled** |
 | Privacy Policy page | `templates.js`, `data/site-data.json`, `sitemap.xml` | Generated page at `/privacy-policy.html` |
-| Multi-currency switcher | `templates.js`, `main.js`, `style.css`, `admin.js`, `admin.html`, `data/site-data.json` | AED base; geo-detect via ipapi.co; localStorage preference |
+| Multi-currency switcher | `templates.js`, `main.js`, `style.css`, `admin.js`, `admin.html`, `data/site-data.json` | AED base; geo-detect via `/api/geo`; localStorage preference |
+| Consent banner (P2-07) | `worker/index.js`, `wrangler.jsonc`, `templates.js`, `main.js`, `style.css`, `data/site-data.json` (privacy policy) | EU, EEA, UK, CH only; Consent Mode v2; Pixel waits for consent |
 | Per-currency price markup | `templates.js`, `main.js`, `admin.js`, `data/site-data.json` | `markup` % per currency; admin-editable |
 
 ---

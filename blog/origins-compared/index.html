@@ -25,20 +25,24 @@
   <link rel="apple-touch-icon" href="/logoback-1.webp">
   <link rel="stylesheet" href="/assets/css/style.css">
 
+  <script>window.sokConsent={"regions":["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH"],"fb":"1140202034977517"};</script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-9569ES4LBP"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',region:window.sokConsent.regions,wait_for_update:500});
+    gtag('consent', 'default', {analytics_storage:'granted',ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});
+    try {
+      var sokC = /[?&]consent_test=EU\b/.test(location.search) ? 'denied' : localStorage.getItem('sok_consent');
+      if (sokC === 'granted' || sokC === 'denied') gtag('consent', 'update', {analytics_storage:sokC,ad_storage:sokC,ad_user_data:sokC,ad_personalization:sokC});
+    } catch (e) {}
     gtag('js', new Date());
     gtag('config', 'G-9569ES4LBP');
   </script>
   <script>
-    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?
     n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-    document,'script','https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init','1140202034977517');fbq('track','PageView');
+    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[]}(window);
   </script>
 
   <script type="application/ld+json">

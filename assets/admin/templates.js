@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '876f6cb38c70';
+  var BUILD_ID = '4ce623b6f64b';
 
   /* ---------- helpers ---------- */
 
@@ -488,6 +488,59 @@
       '  </div>\n</div>\n';
   }
 
+  /* ---------- tracking and consent (run guide P2-07) ----------
+
+     Visitors in these countries see a consent banner, and GA4 and the Meta
+     Pixel stay off until they accept: the EU 27, the rest of the EEA
+     (Iceland, Liechtenstein, Norway), the UK and Switzerland. This list is
+     the single source: it is written into every page as window.sokConsent,
+     where main.js reads it, and into GA4's Consent Mode defaults below.
+
+     GA4 loads everywhere, with Consent Mode v2 defaults: denied in these
+     regions (Google decides the region from its own geolocation), granted
+     elsewhere. A stored choice (localStorage sok_consent) is applied before
+     the config call, so a returning visitor is never measured against it.
+
+     The Meta Pixel is only a queue here. main.js loads fbevents.js and calls
+     init and PageView once consent is known to be granted, so in these
+     regions nothing reaches Meta until Accept. ?consent_test=EU forces the
+     banner and the denied state from anywhere, for testing. */
+  var CONSENT_REGIONS = [
+    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
+    'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+    'IS', 'LI', 'NO', 'GB', 'CH'
+  ];
+
+  function trackingHead(b) {
+    var cfg = { regions: CONSENT_REGIONS, fb: b.fbPixelId || '' };
+    var out = '  <script>window.sokConsent=' + JSON.stringify(cfg) + ';</script>\n';
+    if (b.gaId) {
+      var denied = "{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'";
+      var granted = "{analytics_storage:'granted',ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'}";
+      out += '  <script async src="https://www.googletagmanager.com/gtag/js?id=' + esc(b.gaId) + '"></script>\n' +
+        '  <script>\n' +
+        '    window.dataLayer = window.dataLayer || [];\n' +
+        '    function gtag(){dataLayer.push(arguments);}\n' +
+        "    gtag('consent', 'default', " + denied + ",region:window.sokConsent.regions,wait_for_update:500});\n" +
+        "    gtag('consent', 'default', " + granted + ");\n" +
+        '    try {\n' +
+        "      var sokC = /[?&]consent_test=EU\\b/.test(location.search) ? 'denied' : localStorage.getItem('sok_consent');\n" +
+        "      if (sokC === 'granted' || sokC === 'denied') gtag('consent', 'update', {analytics_storage:sokC,ad_storage:sokC,ad_user_data:sokC,ad_personalization:sokC});\n" +
+        '    } catch (e) {}\n' +
+        "    gtag('js', new Date());\n" +
+        "    gtag('config', '" + b.gaId + "');\n" +
+        '  </script>\n';
+    }
+    if (b.fbPixelId) {
+      out += '  <script>\n' +
+        '    !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?\n' +
+        '    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;\n' +
+        "    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[]}(window);\n" +
+        '  </script>\n';
+    }
+    return out;
+  }
+
   /* ---------- shared page chrome ---------- */
 
   function head(data, page, opts) {
@@ -522,25 +575,7 @@
       (opts && opts.preload ? '  <link rel="preload" as="image" href="' + esc(asset(opts.preload)) + '">\n' : '') +
       '  <link rel="stylesheet" href="/assets/css/style.css">\n\n';
 
-    if (b.gaId) {
-      out += '  <script async src="https://www.googletagmanager.com/gtag/js?id=' + esc(b.gaId) + '"></script>\n' +
-        '  <script>\n' +
-        '    window.dataLayer = window.dataLayer || [];\n' +
-        '    function gtag(){dataLayer.push(arguments);}\n' +
-        "    gtag('js', new Date());\n" +
-        "    gtag('config', '" + b.gaId + "');\n" +
-        '  </script>\n';
-    }
-    if (b.fbPixelId) {
-      out += '  <script>\n' +
-        '    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?\n' +
-        '    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;\n' +
-        "    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;\n" +
-        '    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,\n' +
-        "    document,'script','https://connect.facebook.net/en_US/fbevents.js');\n" +
-        "    fbq('init','" + b.fbPixelId + "');fbq('track','PageView');\n" +
-        '  </script>\n';
-    }
+    out += trackingHead(b);
     out += '\n' + page.jsonLd + '\n</head>\n';
     return out;
   }
@@ -1537,11 +1572,9 @@
     if (!p) return '';
     var url = b.siteUrl + pageUrl(p.slug);
     var jsonLd = ld({ '@context': 'https://schema.org', '@type': 'WebPage', name: p.title, url: url, publisher: { '@type': 'Organization', name: b.name } });
-    var gaBlock = b.gaId
-      ? '  <script async src="https://www.googletagmanager.com/gtag/js?id=' + esc(b.gaId) + '"></script>\n' +
-        '  <script>\n    window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}\n' +
-        "    gtag('js',new Date());gtag('config','" + b.gaId + "');\n  </script>\n"
-      : '';
+    // Same tracking and consent head as every other page, so the banner and
+    // the Consent Mode defaults hold on policy pages too.
+    var gaBlock = trackingHead(b);
     return '<!DOCTYPE html>\n<html lang="en" dir="ltr">\n<head>\n' +
       '  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
       '  <title>' + esc(p.metaTitle || (p.title + ' | ' + b.name)) + '</title>\n' +

@@ -3,8 +3,12 @@
   "compatibility_date": "2026-12-14",
   "workers_dev": true,
   "preview_urls": true,
+  // The only server code. It runs for /api/* and nothing else (CLAUDE.md).
+  "main": "worker/index.js",
   "assets": {
     "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash"
   }
