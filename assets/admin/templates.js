@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '4ce623b6f64b';
+  var BUILD_ID = '7956ccd0868d';
 
   /* ---------- helpers ---------- */
 
@@ -92,8 +92,11 @@
      hero button and the homepage FAQ answers. JSON-LD keeps the plain AED text
      through plainMd. Any AED amount in that copy converts, so keep non-price
      AED figures out of it, or they will be converted with the currency markup. */
-  function priceSpans(html) {
-    return String(html).replace(/AED (\d+(?:\.\d+)?)/g, '<span data-price="$1">AED $1</span>');
+  function priceSpans(html, inrMap) {
+    return String(html).replace(/AED (\d+(?:\.\d+)?)/g, function (_, n) {
+      var inr = inrMap && inrMap[n] !== undefined ? ' data-price-inr="' + esc(inrMap[n]) + '"' : '';
+      return '<span data-price="' + n + '"' + inr + '>AED ' + n + '</span>';
+    });
   }
 
   // Plain-text version of mini-markdown (for JSON-LD).
@@ -438,6 +441,30 @@
       ' harvest lab report is available on request.</p>\n';
   }
 
+  /* Fixed India price (run guide P2-05). A product with inrPrice shows that
+     exact figure when the visitor's currency is INR, instead of AED times the
+     rate and the INR markup. It applies to the regular price only: while a
+     sale runs, the sale price converts as before, because a fixed INR figure
+     would not follow the discount. */
+  function inrAttr(p) {
+    return (typeof p.inrPrice === 'number' && p.inrPrice > 0 && !(p.sale && typeof p.sale.price === 'number'))
+      ? ' data-price-inr="' + esc(p.inrPrice) + '"' : '';
+  }
+  // AED price -> fixed INR, for copy that states a price in words (priceSpans).
+  // An AED figure shared by two products with different INR prices is left
+  // out, so it converts rather than guessing which product the copy means.
+  function inrByAed(data) {
+    var map = {}, clash = {};
+    data.products.forEach(function (p) {
+      var a = inrAttr(p) ? String(p.price) : null;
+      if (!a) return;
+      if (map[a] !== undefined && map[a] !== p.inrPrice) clash[a] = true;
+      map[a] = p.inrPrice;
+    });
+    Object.keys(clash).forEach(function (a) { delete map[a]; });
+    return map;
+  }
+
   function productPriceHtml(p) {
     if (p.sale && typeof p.sale.price === 'number') {
       var saleLabel = p.sale.label
@@ -448,7 +475,7 @@
         '<span data-price="' + esc(p.sale.price) + '">AED ' + esc(p.sale.price) + '</span> ' +
         '<span class="unit">' + esc(p.unitLabel) + '</span>' + saleLabel + '</div>';
     }
-    return '<div class="p-price"><span data-price="' + esc(p.price) + '">AED ' + esc(p.price) + '</span> <span class="unit">' + esc(p.unitLabel) + '</span></div>';
+    return '<div class="p-price"><span data-price="' + esc(p.price) + '"' + inrAttr(p) + '>AED ' + esc(p.price) + '</span> <span class="unit">' + esc(p.unitLabel) + '</span></div>';
   }
 
   const WA_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>';
@@ -510,6 +537,16 @@
     'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
     'IS', 'LI', 'NO', 'GB', 'CH'
   ];
+
+  /* Speculation rules (run guide P2-13): the browser prefetches an internal
+     page when a visitor shows intent (hover or touch on a link, "moderate"),
+     so the next page opens faster. The admin panel is excluded: it needs a
+     live session, and prefetching it would only waste a request. */
+  function prefetchRules() {
+    return '  <script type="speculationrules">' + JSON.stringify({
+      prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/admin*' } }] }, eagerness: 'moderate' }]
+    }) + '</script>\n';
+  }
 
   function trackingHead(b) {
     var cfg = { regions: CONSENT_REGIONS, fb: b.fbPixelId || '' };
@@ -575,7 +612,7 @@
       (opts && opts.preload ? '  <link rel="preload" as="image" href="' + esc(asset(opts.preload)) + '">\n' : '') +
       '  <link rel="stylesheet" href="/assets/css/style.css">\n\n';
 
-    out += trackingHead(b);
+    out += trackingHead(b) + prefetchRules();
     out += '\n' + page.jsonLd + '\n</head>\n';
     return out;
   }
@@ -762,7 +799,7 @@
       '        <h1>' + esc(h.title) + '</h1>\n' +
       '        <p class="lead">' + esc(h.lead) + '</p>\n' +
       '        <div class="hero-cta">\n' +
-      '          <a class="btn btn-primary" href="' + esc(pageUrl(h.primaryCta.href)) + '">' + priceSpans(esc(ctaLabel)) + '</a>\n' +
+      '          <a class="btn btn-primary" href="' + esc(pageUrl(h.primaryCta.href)) + '">' + priceSpans(esc(ctaLabel), inrByAed(data)) + '</a>\n' +
       '          <a class="btn btn-whatsapp"' + waAttrs(b) + ' data-wa-pos="hero" target="_blank" rel="noopener">\n' +
       '            ' + WA_SVG + '\n            ' + esc(h.waCtaLabel) + '\n          </a>\n' +
       '        </div>\n' +
@@ -862,7 +899,7 @@
       '      <div class="faq" style="max-width:760px;">\n' +
       fq.items.map(function (f) {
         return '        <details>\n          <summary>' + esc(f.q) + '</summary>\n' +
-          '          <p>' + priceSpans(inlineMd(b, f.a)) + '</p>\n        </details>';
+          '          <p>' + priceSpans(inlineMd(b, f.a), inrByAed(data)) + '</p>\n        </details>';
       }).join('\n') +
       '\n      </div>\n' +
       guaranteeBlock(data) +
@@ -1183,7 +1220,7 @@
       '      <h2>More from ' + esc(b.name) + '</h2>\n      <ul class="related-products">\n' +
       others.map(function (x) {
         var xv = productView(x);
-        return '        <li><a href="' + productHref(x) + '">' + esc(xv.name) + ' - <span data-price="' + esc(xv.price) + '">AED ' + esc(xv.price) + '</span></a></li>';
+        return '        <li><a href="' + productHref(x) + '">' + esc(xv.name) + ' - <span data-price="' + esc(xv.price) + '"' + inrAttr(xv) + '>AED ' + esc(xv.price) + '</span></a></li>';
       }).join('\n') +
       '\n      </ul>\n      <p><a href="' + pageUrl('products.html') + '">← Back to all products</a></p>\n' +
       '    </div>\n  </section>\n';
@@ -1574,7 +1611,7 @@
     var jsonLd = ld({ '@context': 'https://schema.org', '@type': 'WebPage', name: p.title, url: url, publisher: { '@type': 'Organization', name: b.name } });
     // Same tracking and consent head as every other page, so the banner and
     // the Consent Mode defaults hold on policy pages too.
-    var gaBlock = trackingHead(b);
+    var gaBlock = trackingHead(b) + prefetchRules();
     return '<!DOCTYPE html>\n<html lang="en" dir="ltr">\n<head>\n' +
       '  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
       '  <title>' + esc(p.metaTitle || (p.title + ' | ' + b.name)) + '</title>\n' +

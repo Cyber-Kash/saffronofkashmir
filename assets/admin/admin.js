@@ -1429,6 +1429,7 @@
           '<div class=”grid2”>' + f('Base name', p + '.baseName', { placeholder: 'Royal Mongra' }) + f('Size', p + '.size', { placeholder: '2g' }) + '</div>' +
           '<div class=”grid3”>' +
           num('Price (AED)', p + '.price') +
+          num('Fixed India price (INR, optional)', p + '.inrPrice', { placeholder: 'leave blank to convert from AED', hint: 'Shown to visitors who pick INR, instead of the converted AED price. Ignored while this product is on sale.' }) +
           f('Unit label', p + '.unitLabel', { placeholder: '/ tin' }) +
           f('Category', p + '.category', { type: 'select', options: filterOpts }) +
           '</div>' +

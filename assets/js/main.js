@@ -155,7 +155,7 @@
       catch (e) { return false; }
       if (!text) return false;                               // ?text= with nothing after it
       if (text.indexOf('Ref: ' + ref) !== -1) return false;  // already stamped
-      a.setAttribute('href', href.slice(0, q) + '?text=' + encodeURIComponent(text + '\n\nRef: ' + ref));
+      a.setAttribute('href', href.slice(0, q) + '?text=' + encodeURIComponent(text + '\n\nRef: ' + ref + lastSuffix));
       return true;
     }
 
@@ -169,6 +169,20 @@
     }
 
     var attr = init();
+
+    // Last touch (run guide P2-08). First touch never changes; this records
+    // where THIS visit came from, for this browser session only, and only
+    // when it came from outside the site (internal navigation reads as DR and
+    // leaves it alone). The message carries it only when it differs from the
+    // first-touch source, e.g. "Ref: IG-K7QM (last FB)".
+    var lastSrc = null;
+    try {
+      var nowSrc = resolveSource();
+      if (nowSrc !== 'DR') sessionStorage.setItem('sok_last', nowSrc);
+      lastSrc = sessionStorage.getItem('sok_last');
+    } catch (e) { /* private mode */ }
+    var lastSuffix = (attr && lastSrc && lastSrc !== attr.src) ? ' (last ' + lastSrc + ')' : '';
+
     stampAll(attr && attr.ref);
 
     // Safety net for anything rendered after load. Capture phase, so the href
@@ -179,17 +193,33 @@
       if (a) stampLink(a, attr.ref);
     }, true);
 
-    return { get: function () { return attr; }, stampAll: stampAll };
+    return { get: function () { return attr; }, last: function () { return lastSrc; }, stampAll: stampAll };
   })();
 
-  // WhatsApp conversion tracking
+  // WhatsApp conversion tracking. whatsapp_click stays as it was, because
+  // existing reports read it. Run guide P2-08 adds the standard lead events:
+  // GA4 generate_lead (method whatsapp) and Meta Lead. Meta's only fires where
+  // the Pixel is running, which in the consent regions means after Accept.
+  // No name, phone or email goes to either: there is none on the page.
   document.addEventListener('click', function (e) {
     var link = e.target.closest('a[href*="wa.me"]');
     if (!link) return;
-    if (typeof gtag !== 'function') return;
     var card = link.closest('article') || link.closest('.card');
     var h3 = card && card.querySelector('h3');
     var attr = SOK_ATTR.get() || {};
+    var product = link.getAttribute('data-wa-product') || (h3 ? h3.textContent.trim() : '');
+    if (typeof window.fbq === 'function' && window.sokPixelOn && window.sokPixelOn()) {
+      window.fbq('track', 'Lead', { content_name: product || 'general' });
+    }
+    if (typeof gtag !== 'function') return;
+    gtag('event', 'generate_lead', {
+      method: 'whatsapp',
+      product: product,
+      ref_first: attr.ref || '',
+      ref_last: SOK_ATTR.last() || '',
+      page_path: location.pathname,
+      position: link.getAttribute('data-wa-pos') || 'other'
+    });
     gtag('event', 'whatsapp_click', {
       item: h3 ? h3.textContent.trim() : 'general',   // kept: existing reports depend on it
       ref: attr.ref || '',
@@ -309,7 +339,10 @@
       if (!curr) return;
       document.querySelectorAll('[data-price]').forEach(function (el) {
         var aed = parseFloat(el.dataset.price);
-        var converted = aed * curr.rate * (1 + curr.markup / 100);
+        // A fixed India price (data-price-inr, run guide P2-05) wins over the
+        // formula when the visitor's currency is INR.
+        var fixedInr = code === 'INR' ? parseFloat(el.dataset.priceInr) : NaN;
+        var converted = !isNaN(fixedInr) ? fixedInr : aed * curr.rate * (1 + curr.markup / 100);
         var formatted;
         try {
           formatted = new Intl.NumberFormat('en', {
