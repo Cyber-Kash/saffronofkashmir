@@ -26,11 +26,12 @@
   "vars": {
     "ACCESS_TEAM_DOMAIN": "soft-morning-d8fb.cloudflareaccess.com",
     "ACCESS_AUD": "3024350547c59da719d7087ff3d2be7483f6170fc0cd2e23e99c3527fadfc6fa",
-    // ZeptoMail API host for the data centre the account was made in
-    // (worker/mail.js accepts api.zeptomail.* only). The key itself is the
+    // ZeptoMail (now Zoho CPaaS) API host for the data centre the account
+    // was made in, as its dashboard shows it under the agent's SMTP/API tab
+    // (worker/mail.js accepts cpaas.zoho.* and api.zeptomail.* only). The key itself is the
     // ZEPTOMAIL_TOKEN secret, set by the owner in the dashboard; until it
     // exists, order alerts are off.
-    "ZEPTOMAIL_HOST": "api.zeptomail.com"
+    "ZEPTOMAIL_HOST": "cpaas.zoho.com"
   },
   // 03:17 UTC every day: delete orders and customers past retention, and
   // blank IP addresses older than 90 days (worker/orders.js purgeOld).
