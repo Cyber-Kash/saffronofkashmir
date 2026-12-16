@@ -52,3 +52,7 @@ jobs:
         run: python3 tools/check_related.py
       - name: Fail on an unanchored claim in the purity checker
         run: python3 tools/check_checker.py
+      - name: Fail if the database migrations and worker/schema.sql disagree
+        run: python3 tools/check_schema.py
+      - name: Fail on a syntax error in the Worker or the console
+        run: for f in worker/*.js assets/admin/orders.js; do node --check "$f"; done

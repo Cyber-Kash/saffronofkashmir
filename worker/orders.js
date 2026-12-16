@@ -1,9 +1,9 @@
 /* The order form's server side (run guide P2-09).
 
    POST /api/order                 a customer's order, from /order/
-   GET  /api/admin/orders          the team's list, newest first (Access only)
-   POST /api/admin/orders/<id>     set an order's status (Access only)
    scheduled()                     monthly deletion of orders past retention
+
+   The team's side of the same table, /api/admin/*, is worker/console.js.
 
    Every price is taken from data/site-data.json, bundled into the Worker at
    deploy, never from the browser. Nothing here stores an IP address. */
@@ -12,8 +12,6 @@ import site from '../data/site-data.json' with { type: 'json' };
 // The India price rule lives once, in templates.js (inrFor), so the India
 // store page, the order form estimate and the stored order always agree.
 import T from '../assets/admin/templates.js';
-
-export const STATUSES = ['new', 'contacted', 'confirmed', 'shipped', 'cancelled'];
 
 const ORDER_CFG = site.order || {};
 const COUNTRY_CODES = (ORDER_CFG.countries || []).map(function (c) { return c.code; });
@@ -54,7 +52,7 @@ export function newOrderId(now) {
 }
 
 // Strip control characters. Single-line fields also lose line breaks.
-function text(v, multiline) {
+export function text(v, multiline) {
   if (typeof v !== 'string') return '';
   let s = v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
   s = multiline ? s.replace(/\r\n?/g, '\n') : s.replace(/[\r\n\t]+/g, ' ');
@@ -172,13 +170,13 @@ async function checkTurnstile(token, secret) {
   }
 }
 
-function sameOrigin(request) {
+export function sameOrigin(request) {
   const origin = request.headers.get('Origin');
   if (!origin) return true;            // same-origin fetches may omit it; JSON-only bodies block forms
   try { return new URL(origin).host === new URL(request.url).host; } catch (e) { return false; }
 }
 
-async function readJson(request) {
+export async function readJson(request) {
   const type = request.headers.get('Content-Type') || '';
   if (type.indexOf('application/json') === -1) return { error: json({ error: 'send JSON' }, 415) };
   const len = Number(request.headers.get('Content-Length') || 0);
@@ -222,11 +220,12 @@ export async function handleOrder(request, env) {
     try {
       await env.ORDERS.prepare(
         'INSERT INTO orders (id, created_at, status, product, quantity, unit_price, currency, name, phone, email, ' +
-        'country, country_other, city, address, postal_code, contact_pref, notes, consent_at, ref_first, ref_last) ' +
-        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'country, country_other, city, address, postal_code, contact_pref, notes, consent_at, ref_first, ref_last, ' +
+        'stage_at, source) ' +
+        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\')'
       ).bind(candidate, stamp, v.product.id, v.quantity, price.amount, price.currency, v.name, v.phone,
         v.email || null, v.country, v.country_other || null, v.city, v.address, v.postal_code || null,
-        v.contact_pref, v.notes || null, stamp, v.ref_first, v.ref_last).run();
+        v.contact_pref, v.notes || null, stamp, v.ref_first, v.ref_last, stamp).run();
       id = candidate;
     } catch (e) {
       if (!/UNIQUE|PRIMARY KEY|constraint/i.test(String(e && e.message))) {
@@ -246,33 +245,6 @@ export async function handleOrder(request, env) {
   }, 201);
 }
 
-export async function listOrders(request, env) {
-  if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
-  if (!env.ORDERS) return json({ error: 'not_ready' }, 503);
-  const url = new URL(request.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '200', 10) || 200, 1), 500);
-  const res = await env.ORDERS.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT ?').bind(limit).all();
-  const names = {};
-  (site.products || []).forEach(function (p) { names[p.id] = productName(p); });
-  return json({ orders: res.results || [], products: names, statuses: STATUSES });
-}
-
-export async function setStatus(request, env, id) {
-  if (request.method !== 'POST' && request.method !== 'PATCH') return json({ error: 'method not allowed' }, 405);
-  if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
-  if (!env.ORDERS) return json({ error: 'not_ready' }, 503);
-  if (!/^SOK-\d{6}-[A-HJ-NP-Z2-9]{4}$/.test(id)) return json({ error: 'not found' }, 404);
-  const r = await readJson(request);
-  if (r.error) return r.error;
-  const status = r.body.status;
-  if (STATUSES.indexOf(status) === -1) return json({ error: 'unknown status' }, 400);
-  const out = await env.ORDERS.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?')
-    .bind(status, new Date().toISOString(), id).run();
-  const changed = out && out.meta ? out.meta.changes : 0;
-  if (!changed) return json({ error: 'not found' }, 404);
-  return json({ id: id, status: status });
-}
-
 // Monthly cron. The privacy policy promises deletion after the retention
 // period, so this is the code that keeps that promise.
 export async function purgeOld(env, now) {
@@ -281,5 +253,7 @@ export async function purgeOld(env, now) {
   const cut = new Date(now || Date.now());
   cut.setUTCFullYear(cut.getUTCFullYear() - years);
   const out = await env.ORDERS.prepare('DELETE FROM orders WHERE created_at < ?').bind(cut.toISOString()).run();
+  // The timeline goes with its order: nothing about a deleted order is kept.
+  await env.ORDERS.prepare('DELETE FROM order_events WHERE order_id NOT IN (SELECT id FROM orders)').run();
   return out && out.meta ? out.meta.changes : 0;
 }

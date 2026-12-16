@@ -7,3 +7,10 @@
 
 https://:version.:subdomain.workers.dev/*
   X-Robots-Tag: noindex
+
+# The operations console: scripts, styles and requests from this site only,
+# nothing inline, and never framed. Enforced here, not report-only, because
+# the page is hand-written to fit it (assets/admin/orders.js and .css).
+/admin/orders/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'
+  Cache-Control: no-store
