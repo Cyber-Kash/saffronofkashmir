@@ -24,7 +24,7 @@ import { handleAdmin } from './console.js';
 import { verifyAccess } from './access.js';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
@@ -38,7 +38,7 @@ export default {
       return json({ country: country === 'XX' ? null : country });
     }
 
-    if (path === '/api/order') return handleOrder(request, env);
+    if (path === '/api/order') return handleOrder(request, env, ctx);
 
     if (path === '/api/admin' || path.startsWith('/api/admin/')) {
       const who = await verifyAccess(request, env);

@@ -151,7 +151,15 @@
       S.sound = store('sok_ops_sound') === '1';
       paintSound();
       fillStageFilter();
-      load(true);
+      // The alert email links here with ?order=<id>: open that order.
+      var linked = null;
+      try { linked = new URLSearchParams(location.search).get('order'); } catch (e) { /* old browser */ }
+      load(true).then(function () {
+        if (linked && /^SOK-\d{6}-[A-Z0-9]{4}$/.test(linked)) {
+          openOrder(linked);
+          try { history.replaceState(null, '', location.pathname); } catch (e) { /* keep the address */ }
+        }
+      });
       S.timer = setInterval(function () { if (!document.hidden) load(false); }, POLL_MS);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) { S.unseen = 0; paintTitle(); load(false); }
@@ -239,6 +247,7 @@
   /* ---------- rendering ---------- */
   function render() {
     renderStats();
+    paintAlertWarn();
     if (S.view === 'board') renderBoard();
     if (S.view === 'list') renderList();
     if (S.view === 'customers') renderCustomers();
@@ -558,6 +567,7 @@
     var kv2 = h('dl', { class: 'kv' });
     add(kv2, [h('dt', { text: 'Item' }), h('dd', { text: item(o) })]);
     add(kv2, [h('dt', { text: 'Estimate' }), h('dd', { text: total(o) + ' (' + money(o.unit_price, o.currency) + ' each), plus delivery' })]);
+    if (o.source === 'web') add(kv2, [h('dt', { text: 'Email alert' }), h('dd', null, alertText(o))]);
     if (o.ref_first || o.ref_last) add(kv2, [h('dt', { text: 'Came from' }), h('dd', { text: [o.ref_first, o.ref_last && o.ref_last !== o.ref_first ? 'last ' + o.ref_last : ''].filter(Boolean).join(', ') })]);
     add(body, h('div', { class: 'box' }, h('h3', { text: 'Order' }), kv2));
     add(body, trustBox(o));
@@ -1120,7 +1130,48 @@
   }
 
   /* ---------- team ---------- */
+  // sent:<people> / failed:<reason> / empty when alerts were off.
+  function alertText(o) {
+    var st = String(o.alert_status || '');
+    if (st.indexOf('sent:') === 0) {
+      var n = Number(st.slice(5));
+      return h('span', { text: 'Sent to ' + n + (n === 1 ? ' person' : ' people') + (o.alert_at ? ', ' + when(o.alert_at) : '') });
+    }
+    if (st.indexOf('failed:') === 0) return h('span', { class: 'alert-bad', text: 'Did not send (' + st.slice(7) + '). Check the Team page.' });
+    return h('span', { class: 'muted', text: 'Not sent: alerts were off' });
+  }
+  // A website order whose alert failed is one nobody may have seen.
+  function paintAlertWarn() {
+    var w = $('alert-warn');
+    if (!w) return;
+    var web = S.orders.filter(function (o) { return o.source === 'web' && o.alert_at; })
+      .sort(function (a, b) { return a.alert_at < b.alert_at ? 1 : -1; });
+    var last = web[0];
+    w.hidden = !(last && String(last.alert_status).indexOf('failed:') === 0);
+    if (!w.hidden) w.textContent = 'The email alert for ' + last.id + ' did not send. Orders still arrive here, but nobody was emailed. ' +
+      (S.me.role === 'owner' ? 'Send a test alert on the Team page to check the key.' : 'Tell the Owner.');
+  }
+
+  function renderAlerts() {
+    var box = $('alerts-box');
+    if (!box) return;
+    clear(box);
+    var on = !!S.me.alerts;
+    var btn = h('button', { type: 'button', class: 'btn small', text: 'Send me a test alert', disabled: !on });
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      api('POST', '/api/admin/alerts/test', {}).then(function (d) { toast('Test alert sent to ' + d.to + '. Check that inbox.'); })
+        .catch(function (e) { toast(e.message, true); })
+        .then(function () { btn.disabled = false; });
+    });
+    add(box, [h('h3', { text: 'Email alerts' }),
+      h('p', { text: on ? 'On. Every active person below gets one email for each website order, with a link that opens it here.'
+        : 'Off. Alerts start once the ZeptoMail key (ZEPTOMAIL_TOKEN) is added to the Worker in Cloudflare.' }),
+      h('div', { class: 'actions' }, btn)]);
+  }
+
   function loadTeam() {
+    renderAlerts();
     return api('GET', '/api/admin/staff').then(renderTeam).catch(function (e) { toast(e.message, true); });
   }
   function renderTeam(d) {

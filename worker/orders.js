@@ -13,6 +13,7 @@ import site from '../data/site-data.json' with { type: 'json' };
 // store page, the order form estimate and the stored order always agree.
 import T from '../assets/admin/templates.js';
 import { cleanJourney, network, customerSteps } from './customers.js';
+import { mailReady, orderAlert } from './mail.js';
 
 const ORDER_CFG = site.order || {};
 const COUNTRY_CODES = (ORDER_CFG.countries || []).map(function (c) { return c.code; });
@@ -221,7 +222,7 @@ export async function readJson(request) {
   }
 }
 
-export async function handleOrder(request, env) {
+export async function handleOrder(request, env, ctx) {
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
   if (!env.ORDERS || !env.TURNSTILE_SECRET) return json({ error: 'not_ready' }, 503);
@@ -280,14 +281,32 @@ export async function handleOrder(request, env) {
     }, 'order form'));
   } catch (e) { /* linkUnlinked() catches it up */ }
 
+  // The team's email alert runs after the reply, so the customer never
+  // waits on it and a mail problem can never lose the order.
+  const total = Math.round(price.amount * v.quantity * 1000) / 1000;
+  if (ctx && mailReady(env)) {
+    const place = v.country === 'OTHER' ? v.country_other
+      : ((ORDER_CFG.countries || []).filter(function (c) { return c.code === v.country; })[0] || {}).name || v.country;
+    ctx.waitUntil(orderAlert(env, {
+      id: id, name: v.name, city: v.city, country: place, product: productName(v.product), quantity: v.quantity,
+      estimate: moneyFor(price.currency, total), contact_pref: v.contact_pref
+    }));
+  }
+
   return json({
     id: id,
     product: productName(v.product),
     quantity: v.quantity,
     currency: price.currency,
     unit_price: price.amount,
-    total: Math.round(price.amount * v.quantity * 1000) / 1000
+    total: total
   }, 201);
+}
+
+function moneyFor(currency, amount) {
+  return currency === 'INR'
+    ? 'INR ' + Math.round(amount).toLocaleString('en-IN')
+    : currency + ' ' + Number(amount).toFixed(currency === 'OMR' ? 3 : 2);
 }
 
 // Daily cron. The privacy policy promises deletion after the retention

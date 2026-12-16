@@ -1391,7 +1391,7 @@
         },
         {
           "heading": "Who processes it",
-          "body": "- **Google Analytics** (Google LLC): site usage statistics\n- **Meta Pixel** (Meta Platforms): advertising measurement\n- **Cloudflare Web Analytics** (Cloudflare): page view counts, added at the edge and without cookies\n- **Mailchimp** (Intuit): email list\n- **Cloudflare**: hosting and delivery, the country lookup, server logs, storage of order form entries and customer records, and the Turnstile check on the order form\n\nSome of these store or process data outside India."
+          "body": "- **Google Analytics** (Google LLC): site usage statistics\n- **Meta Pixel** (Meta Platforms): advertising measurement\n- **Cloudflare Web Analytics** (Cloudflare): page view counts, added at the edge and without cookies\n- **Mailchimp** (Intuit): email list\n- **Zoho ZeptoMail** (Zoho Corporation): the email that tells our team a new order has arrived. It carries the order number, the item, the estimate, and your first name and city, and links to the order. Your phone number, email address and street address are not in it.\n- **Cloudflare**: hosting and delivery, the country lookup, server logs, storage of order form entries and customer records, and the Turnstile check on the order form\n\nSome of these store or process data outside India."
         },
         {
           "heading": "What we store in your browser",

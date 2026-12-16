@@ -10,7 +10,7 @@
      again by the Worker (worker/console.js), which also checks the person is
      on the team and what their role allows. No inline script or style:
      _headers gives this page a strict content security policy. -->
-<link rel="stylesheet" href="/assets/admin/orders.css?v=4">
+<link rel="stylesheet" href="/assets/admin/orders.css?v=5">
 </head>
 <body>
 
@@ -46,6 +46,7 @@
   </header>
 
   <section class="stats" id="stats" aria-label="Summary"></section>
+  <p class="msg err" id="alert-warn" role="status" hidden></p>
 
   <main>
     <div id="msg" class="msg" role="status" hidden></div>
@@ -118,6 +119,7 @@
     </section>
 
     <section id="view-team" aria-label="Team" hidden>
+      <div class="box" id="alerts-box"></div>
       <div class="box">
         <h3>Add a person</h3>
         <form id="team-add" class="filters" novalidate>
@@ -227,6 +229,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="/assets/admin/orders.js?v=4" defer></script>
+<script src="/assets/admin/orders.js?v=5" defer></script>
 </body>
 </html>
