@@ -98,12 +98,21 @@
       return null;
     }
 
+    // The India store redirect (storeScript in templates.js) makes this site
+    // the referrer of the page it lands on, so it saves the real referrer as
+    // sok_ref0 first. Read once, then cleared.
+    var referrer = document.referrer;
+    try {
+      var saved = sessionStorage.getItem('sok_ref0');
+      if (saved !== null) { referrer = saved; sessionStorage.removeItem('sok_ref0'); }
+    } catch (e) { /* private mode */ }
+
     function resolveSource() {
       var utm = null;
       try { utm = new URLSearchParams(location.search).get('utm_source'); } catch (e) { /* ignore */ }
       if (utm) return lookup(utm) || 'RF';            // tagged but unmapped = referral
       var host = '';
-      try { host = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { /* ignore */ }
+      try { host = referrer ? new URL(referrer).hostname : ''; } catch (e) { /* ignore */ }
       if (!host || host === location.hostname) return 'DR';
       return lookup(host) || 'RF';
     }
@@ -276,7 +285,9 @@
     var sel = document.getElementById('sok-curr');
 
     var COUNTRY_MAP = {
-      AE: 'AED', IN: 'INR', US: 'USD', SA: 'SAR', QA: 'QAR', OM: 'OMR',
+      // IN maps to AED: India has its own store, so a visitor from India on
+      // the international store is having it delivered outside India.
+      AE: 'AED', IN: 'AED', US: 'USD', SA: 'SAR', QA: 'QAR', OM: 'OMR',
       GB: 'USD', AU: 'USD', CA: 'USD', PK: 'USD', BD: 'USD',
       NZ: 'USD', SG: 'USD', MY: 'USD', KW: 'AED', BH: 'AED',
       JO: 'USD', EG: 'USD', TR: 'USD', DE: 'USD', FR: 'USD'
@@ -399,6 +410,12 @@
 
     var savedCountry = localStorage.getItem(COUNTRY);
     var savedCurr = localStorage.getItem(PREF);
+    // A saved currency the switcher no longer offers (INR, before the India
+    // store) counts as no choice, so the visitor gets their country's default.
+    if (savedCurr && !(sel && sel.querySelector('option[value="' + savedCurr + '"]'))) {
+      savedCurr = null;
+      try { localStorage.removeItem(PREF); } catch (e) { /* private mode */ }
+    }
     if (savedCountry) routeWhatsApp(savedCountry);
     if (savedCurr && sel && sel.querySelector('option[value="' + savedCurr + '"]')) applyRate(savedCurr);
     if (!savedCountry || !savedCurr) geoDetect();
@@ -413,6 +430,66 @@
     }
   })();
 
+
+  // Region stores. The international store is the site at its normal
+  // addresses; the India store is under /in/ (templates.js forStore). The
+  // visitor's choice is sok_store: "in" or "intl". The head script on
+  // international pages handles visitors on India time before the page
+  // paints; this module is the /api/geo fallback, keeps the store switch
+  // pointing at this page's twin, and on shared pages (blog, recipes,
+  // policies, order form) sends store links to the store the visitor chose.
+  (function () {
+    var KEY = 'sok_store';
+    var inStore = document.documentElement.getAttribute('data-store') === 'in';
+    var twin = document.querySelector('link[rel="alternate"][hreflang="' + (inStore ? 'x-default' : 'en-IN') + '"]');
+    function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+    function set(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* private mode */ } }
+    function path(u) { return String(u).replace(/^https?:\/\/[^/]+/, ''); }
+    var choice = get();
+
+    // Shared pages for a visitor who chose the India store: same rules as
+    // localiseIn() in templates.js, applied to links only.
+    if (!inStore && !twin && choice === 'in') {
+      document.querySelectorAll('a[href]').forEach(function (a) {
+        var h = a.getAttribute('href');
+        if (a.hasAttribute('data-store-switch')) {
+          a.setAttribute('href', '/');
+          a.setAttribute('data-store-switch', 'intl');
+          a.textContent = 'International store';
+          return;
+        }
+        if (h === '/' || /^\/#/.test(h)) a.setAttribute('href', '/in' + h);
+        else if (/^\/products(?=$|[#/])/.test(h)) a.setAttribute('href', '/in' + h);
+      });
+    }
+
+    document.querySelectorAll('a[data-store-switch]').forEach(function (a) {
+      if (twin) a.setAttribute('href', path(twin.getAttribute('href')));
+      a.addEventListener('click', function () { set(a.getAttribute('data-store-switch')); });
+    });
+
+    // First visit with no choice yet: let /api/geo decide, once. India on an
+    // international page with a twin moves to it, if the answer comes fast
+    // enough that nobody is reading yet. Elsewhere outside the India store the
+    // answer is stored, so the question is never asked again. In the India
+    // store nothing is stored for non-India answers: an order from abroad
+    // delivered in India belongs there.
+    if (!choice) {
+      var started = Date.now();
+      GEO().then(function (country) {
+        if (get()) return;
+        if (country === 'IN') {
+          set('in');
+          if (!inStore && twin && Date.now() - started < 2500) {
+            try { sessionStorage.setItem('sok_ref0', document.referrer || ''); } catch (e) { /* private mode */ }
+            location.replace(path(twin.getAttribute('href')) + location.search + location.hash);
+          }
+        } else if (country && !inStore) {
+          set('intl');
+        }
+      });
+    }
+  })();
 
   // Consent banner (run guide P2-07). The region list and the Pixel id come
   // from window.sokConsent, written into every page by templates.js, so the

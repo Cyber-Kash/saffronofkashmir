@@ -158,7 +158,10 @@ section { padding: 56px 0; }
 .p-body h3 { margin: 0; }
 .p-desc { color: var(--muted); font-size: 15px; margin: 0; flex: 1; }
 .p-price { font-size: 21px; font-weight: 700; color: var(--saffron); }
-.p-price span { font-size: 14px; font-weight: 400; color: var(--muted); }
+/* The unit label only. This was ".p-price span", which also caught the price
+   itself once prices were wrapped in <span data-price> for conversion, and
+   showed every price small and grey. */
+.p-price .unit { font-size: 14px; font-weight: 400; color: var(--muted); }
 .p-body .btn { width: 100%; }
 
 /* details/summary accordions */

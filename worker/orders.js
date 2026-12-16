@@ -9,6 +9,9 @@
    deploy, never from the browser. Nothing here stores an IP address. */
 
 import site from '../data/site-data.json' with { type: 'json' };
+// The India price rule lives once, in templates.js (inrFor), so the India
+// store page, the order form estimate and the stored order always agree.
+import T from '../assets/admin/templates.js';
 
 export const STATUSES = ['new', 'contacted', 'confirmed', 'shipped', 'cancelled'];
 
@@ -74,12 +77,8 @@ export function unitPrice(p, country) {
   const onSale = p.sale && typeof p.sale.price === 'number';
   const aed = onSale ? p.sale.price : p.price;
   if (country === 'IN') {
-    if (!onSale && typeof p.inrPrice === 'number' && p.inrPrice > 0) return { currency: 'INR', amount: p.inrPrice };
-    const c = b.currencies && b.currencies.INR;
-    if (c) {
-      const f = Math.pow(10, c.decimals || 0);
-      return { currency: 'INR', amount: Math.round(aed * c.rate * (1 + (c.markup || 0) / 100) * f) / f };
-    }
+    const inr = T.inrFor(p, b);
+    if (inr != null) return { currency: 'INR', amount: inr };
   }
   return { currency: b.baseCurrency || 'AED', amount: aed };
 }

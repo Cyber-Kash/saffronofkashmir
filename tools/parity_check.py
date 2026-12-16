@@ -67,6 +67,11 @@ def pages():
     for single in ("order/index.html",):
         if os.path.isfile(os.path.join(REPO, single)):
             out.append(single)
+    # The India store under /in/ (templates.js forStore and localiseIn).
+    for p in sorted(glob.glob(os.path.join(REPO, "in", "*.html"))):
+        out.append(os.path.relpath(p, REPO).replace("\\", "/"))
+    for p in sorted(glob.glob(os.path.join(REPO, "in", "products", "*", "index.html"))):
+        out.append(os.path.relpath(p, REPO).replace("\\", "/"))
     return out
 
 

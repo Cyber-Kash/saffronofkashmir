@@ -54,10 +54,13 @@
     }
   } catch (e) { /* old browser: the visitor picks it */ }
 
-  // Prefill the country main.js already worked out, when it is one we list.
+  // Prefill the country: ?ship=IN from the India store's product pages wins,
+  // then the country main.js already worked out, when it is one we list.
   try {
-    var c = localStorage.getItem('sok_country');
-    if (c && el('country').querySelector('option[value="' + c.replace(/[^A-Z]/g, '') + '"]')) el('country').value = c;
+    var ship = (new URLSearchParams(location.search).get('ship') || '').replace(/[^A-Z]/g, '');
+    var c = ship || localStorage.getItem('sok_country') || '';
+    c = c.replace(/[^A-Z]/g, '');
+    if (c && el('country').querySelector('option[value="' + c + '"]')) el('country').value = c;
   } catch (e) { /* private mode */ }
 
   function radioValue(name) {
@@ -92,15 +95,23 @@
     if (!opt || !opt.value || q < 1 || q > max) { show(estimateWrap, false); return; }
     var unit = parseFloat(opt.getAttribute('data-unit-price'));
     var inr = parseFloat(opt.getAttribute('data-unit-inr'));
+    // Delivery in India is priced in rupees by the India rule, as the Worker
+    // prices it. Without data-price, main.js leaves the figure alone.
+    if (el('country').value === 'IN' && !isNaN(inr)) {
+      estimate.removeAttribute('data-price');
+      estimate.removeAttribute('data-price-inr');
+      estimate.textContent = fmt(inr * q, 'INR');
+      show(estimateWrap, true);
+      return;
+    }
     estimate.setAttribute('data-price', String(Math.round(unit * q * 1000) / 1000));
-    if (!isNaN(inr)) estimate.setAttribute('data-price-inr', String(inr * q));
-    else estimate.removeAttribute('data-price-inr');
+    estimate.removeAttribute('data-price-inr');
     estimate.textContent = 'AED ' + (Math.round(unit * q * 100) / 100);
     if (window.sokReprice) window.sokReprice();
     show(estimateWrap, true);
   }
 
-  ['country'].forEach(function (n) { el(n).addEventListener('change', syncFields); });
+  el('country').addEventListener('change', function () { syncFields(); syncEstimate(); });
   form.querySelectorAll('input[name="contact_pref"]').forEach(function (r) { r.addEventListener('change', syncFields); });
   el('product').addEventListener('change', syncEstimate);
   el('quantity').addEventListener('input', syncEstimate);
@@ -170,8 +181,9 @@
     var dec = currency === 'INR' ? 0 : 2;
     var sym = currency === 'INR' ? '₹' : currency;
     try {
-      return sym + ' ' + new Intl.NumberFormat('en', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(amount);
-    } catch (e) { return sym + ' ' + amount; }
+      // "\u20b92,400", as the India store prints it; "AED 130.00" otherwise.
+      return sym + (currency === 'INR' ? '' : ' ') + new Intl.NumberFormat('en', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(amount);
+    } catch (e) { return sym + (currency === 'INR' ? '' : ' ') + amount; }
   }
 
   function track(v, res) {
