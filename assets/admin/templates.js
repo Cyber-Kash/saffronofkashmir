@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = 'e50bf7540bd7';
+  var BUILD_ID = '593c795c570d';
 
   /* ---------- helpers ---------- */
 
@@ -163,6 +163,7 @@
           .replace(/href="\/(#[^"]*)?"/g, function (_, h) { return 'href="/in/' + (h || '') + '"'; })
           .replace(/href="\/products(?=["#/])/g, 'href="/in/products')
           .replace(/href="\/order\/\?product=([^"&]*)"/g, 'href="/order/?product=$1&amp;ship=IN"')
+          .replace(/href="\/order\/"/g, 'href="/order/?ship=IN"')
           .replace(reHome, site + '/in/')
           .replace(reProd, site + '/in/products');
       }).join('\n');
@@ -537,12 +538,20 @@
     return !!(o && o.enabled && o.turnstileSiteKey);
   }
   function orderFormHref(p) { return '/order/?product=' + encodeURIComponent(p.id); }
-  function productActions(data, pv, pos) {
-    var wa = orderBtn(data.brand, pv, pos);
-    if (!orderFormOn(data) || pv.status !== 'available') return wa;
-    return '<div class="pd-actions"><a class="btn btn-primary" href="' + esc(orderFormHref(pv)) + '"' +
-      ' data-order-product="' + esc(pv.id) + '">Order now</a> ' + wa + '</div>';
+  /* The buy button, one rule for every product card and product page. With
+     the form on and the product in stock, the form is how to order: it lands
+     in the console as a new order and the team contacts the customer.
+     WhatsApp stays under it for questions. Otherwise the WhatsApp order or
+     notify button, as before. */
+  function buyActions(data, pv, pos) {
+    pos = pos || 'card';
+    if (!orderFormOn(data) || pv.status !== 'available') return orderBtn(data.brand, pv, pos);
+    return '<div class="buy-actions"><a class="btn btn-primary" href="' + esc(orderFormHref(pv)) + '"' +
+      ' data-order-product="' + esc(pv.id) + '" data-order-pos="' + esc(pos) + '">Order now</a>' +
+      '<a class="wa-ask"' + waAttrs(data.brand, 'Hi! I have a question about the ' + pv.name + '.') +
+      ' data-wa-pos="' + esc(pos + '-ask') + '" data-wa-product="' + esc(pv.id || '') + '" target="_blank" rel="noopener">Questions? Ask on WhatsApp</a></div>';
   }
+  function productActions(data, pv, pos) { return buyActions(data, pv, pos); }
 
   /* Headline and terms must always appear together. Emitting the headline
      alone would promise a guarantee without stating what it covers, so this
@@ -826,7 +835,9 @@
       '    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">☰</button>\n' +
       '    <div class="nav-links" id="nav-links">\n' + links + '\n    </div>\n' +
       currencySelect(b) +
-      '    <a class="btn btn-whatsapp nav-cta-desktop"' + waAttrs(b) + ' data-wa-pos="nav" target="_blank" rel="noopener">Order Now</a>\n' +
+      (orderFormOn(data)
+        ? '    <a class="btn btn-primary nav-cta-desktop" href="/order/" data-order-pos="nav">Order Now</a>\n'
+        : '    <a class="btn btn-whatsapp nav-cta-desktop"' + waAttrs(b) + ' data-wa-pos="nav" target="_blank" rel="noopener">Order Now</a>\n') +
       '  </nav>\n</header>\n';
   }
 
@@ -869,7 +880,7 @@
       (b.fssaiNumber ? ' · FSSAI Registration No. ' + esc(b.fssaiNumber) : '') + '</span>\n' +
       '    <span>' + esc(f.bottomRight) + '</span>\n' +
       '  </div>\n</footer>\n\n' +
-      '<a class="float-wa"' + waAttrs(b) + ' data-wa-pos="float" target="_blank" rel="noopener" aria-label="Chat to order on WhatsApp">\n' +
+      '<a class="float-wa"' + waAttrs(b) + ' data-wa-pos="float" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">\n' +
       '  ' + WA_SVG + '\n</a>\n' +
       '<button class="back-top" aria-label="Back to top">↑</button>\n\n' +
       renderOverlayHtml(data, page) +
@@ -1019,7 +1030,7 @@
           '            <h3><a href="' + esc(phref) + '">' + esc(p.name) + '</a></h3>\n' +
           '            <p class="p-desc">' + esc(p.homeDesc || p.pageDesc) + '</p>\n' +
           productPriceHtml(p) + '\n' +
-          '            ' + orderBtn(b, p, 'card') + '\n' +
+          '            ' + buyActions(data, p, 'card') + '\n' +
           '          </div>\n        </article>';
       }).join('\n') +
       '\n      </div>\n' +
@@ -1246,7 +1257,7 @@
         '            <h3><a href="' + esc(href) + '">' + esc(pv.name) + '</a></h3>\n' +
         '            <p class="p-desc">' + esc(pv.pageDesc) + '</p>\n' +
         productPriceHtml(pv) + '\n' +
-        '            ' + orderBtn(b, pv, 'card') + '\n' +
+        '            ' + buyActions(data, pv, 'card') + '\n' +
         '            <a class="p-detail-link" href="' + esc(href) + '">View details →</a>\n' +
         specs +
         '          </div>\n        </article>';
@@ -1402,7 +1413,7 @@
       title: (p.category === 'saffron'
         ? 'Kashmiri Mongra Saffron (Kesar) ' + p.size + ' Tin'
         : 'Buy ' + pv.schemaName) + ' | ' + b.name,
-      description: (p.descBody || pv.schemaDesc) + ' From ' + moneyText(pv, pv.price) + '. Order on WhatsApp.',
+      description: (p.descBody || pv.schemaDesc) + ' From ' + moneyText(pv, pv.price) + (orderFormOn(data) ? '. Order online or on WhatsApp.' : '. Order on WhatsApp.'),
       ogTitle: pv.schemaName + ' | ' + b.name,
       ogDescription: p.descBody || pv.schemaDesc
     };
@@ -1673,7 +1684,11 @@
       '            <h3>' + esc(sb.orderHeading) + '</h3>\n' +
       '            <p style="color:var(--muted);font-size:15px;margin:8px 0 4px;">' + esc(sb.orderText) + '</p>\n' +
       '            <div class="p-price" style="margin-bottom:12px;">' + priceHtml + '</div>\n' +
-      '            <a class="btn btn-whatsapp" style="width:100%;"' + waAttrs(b, sb.waText) + ' data-wa-pos="sidebar" target="_blank" rel="noopener">' + esc(sb.waLabel) + '</a>\n' +
+      (orderFormOn(data)
+        ? '            <div class="buy-actions"><a class="btn btn-primary" href="' + (pv ? esc(orderFormHref(pv)) : '/order/') + '"' +
+          (pv ? ' data-order-product="' + esc(pv.id) + '"' : '') + ' data-order-pos="sidebar">Order now</a>' +
+          '<a class="wa-ask"' + waAttrs(b, sb.waText) + ' data-wa-pos="sidebar-ask" target="_blank" rel="noopener">' + esc(sb.waLabel) + '</a></div>\n'
+        : '            <a class="btn btn-whatsapp" style="width:100%;"' + waAttrs(b, sb.waText) + ' data-wa-pos="sidebar" target="_blank" rel="noopener">' + esc(sb.waLabel) + '</a>\n') +
       '          </div>\n' +
       '          <div class="card">\n' +
       '            <h3>' + esc(sb.alsoHeading) + '</h3>\n            <ul>\n' +
@@ -1905,7 +1920,8 @@
       '          <p>Your order <strong id="of-done-id"></strong> is being processed. Our team will contact you on WhatsApp or email ' + esc(promise) + '. Please keep this order ID.</p>\n' +
       '          <p>We do not send a confirmation email, so write the ID down or take a screenshot now.</p>\n' +
       '          <p id="of-done-total"></p>\n' +
-      '          <p><a class="btn btn-whatsapp" id="of-done-wa"' + waAttrs(b, 'Hi! My order ID is ORDERID.') + ' data-wa-pos="order-done" target="_blank" rel="noopener">Message us on WhatsApp</a></p>\n' +
+      '          <p>Have a question, or want it handled sooner? Send the order to us on WhatsApp. It also keeps a copy of the order in your chat.</p>\n' +
+      '          <p><a class="btn btn-whatsapp" id="of-done-wa"' + waAttrs(b, 'Hi! My order ID is ORDERID.') + ' data-wa-pos="order-done" target="_blank" rel="noopener">Send my order on WhatsApp</a></p>\n' +
       '        </div>\n';
 
     var scripts = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>\n' +
