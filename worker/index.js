@@ -10,13 +10,16 @@
                             currency, WhatsApp routing and the consent banner.
                             Run guide step P2-07.
    /api/order               The order form. Run guide step P2-09.
-   /api/admin/orders[/<id>] The team's order list and status changes, behind
-                            Cloudflare Access and checked again here.
+   /api/admin/*             The operations console (worker/console.js),
+                            behind Cloudflare Access. The Access token is
+                            checked again here, then console.js checks the
+                            person is on the team and what their role allows.
 
    scheduled()              Monthly cron in wrangler.jsonc: deletes orders past
                             the retention period in the privacy policy. */
 
-import { json, handleOrder, listOrders, setStatus, purgeOld } from './orders.js';
+import { json, handleOrder, purgeOld } from './orders.js';
+import { handleAdmin } from './console.js';
 import { verifyAccess } from './access.js';
 
 export default {
@@ -39,10 +42,7 @@ export default {
     if (path === '/api/admin' || path.startsWith('/api/admin/')) {
       const who = await verifyAccess(request, env);
       if (!who.ok) return json({ error: 'forbidden' }, 403);
-      if (path === '/api/admin/orders') return listOrders(request, env);
-      const m = /^\/api\/admin\/orders\/([^/]+)$/.exec(path);
-      if (m) return setStatus(request, env, decodeURIComponent(m[1]));
-      return json({ error: 'not found' }, 404);
+      return handleAdmin(request, env, path, who.email);
     }
 
     if (path.startsWith('/api/')) {
