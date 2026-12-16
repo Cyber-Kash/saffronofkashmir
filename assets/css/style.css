@@ -487,3 +487,9 @@ details.read-more h3 { font-size: 18px; color: var(--burgundy); margin-top: 18px
 .order-done h2 { margin-top: 0; }
 .order-done:focus { outline: none; }
 #of-done-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.1em; letter-spacing: .04em; }
+
+/* ---------- Product page facts (run guide P2-10) ---------- */
+.pd-more { max-width: 760px; }
+.pd-more h2 { margin-top: 28px; }
+.pd-more h3 { font-size: 18px; margin: 18px 0 4px; }
+.pd-more p { margin: 0 0 12px; }
