@@ -538,7 +538,7 @@
     add(body, h('div', { class: 'box' }, h('h3', { text: 'Next step' }), acts));
 
     // customer
-    var addr = [o.address, [o.city, o.postal_code].filter(Boolean).join(' '), country(o)].filter(Boolean).join('\n');
+    var addr = [o.address, [[o.city, o.region].filter(Boolean).join(', '), o.postal_code].filter(Boolean).join(' '), country(o)].filter(Boolean).join('\n');
     var kv = h('dl', { class: 'kv' });
     function row(k, v) { if (v == null || v === '') return; add(kv, [h('dt', { text: k }), h('dd', null, v)]); }
     row('Name', o.name);
@@ -739,7 +739,7 @@
     function row(k, v) { if (v == null || v === '') return; add(kv, [h('dt', { text: k }), h('dd', null, v)]); }
     row('Mobile', h('a', { href: 'https://wa.me/' + c.phone, target: '_blank', rel: 'noopener', text: '+' + c.phone + ' (WhatsApp)' }));
     row('Email', c.email ? h('a', { href: 'mailto:' + c.email, text: c.email }) : null);
-    row('Address', [c.address, [c.city, c.postal_code].filter(Boolean).join(' '), c.country].filter(Boolean).join('\n'));
+    row('Address', [c.address, [[c.city, c.region].filter(Boolean).join(', '), c.postal_code].filter(Boolean).join(' '), c.country].filter(Boolean).join('\n'));
     row('Orders', c.orders + ' in total, ' + c.delivered + ' delivered' + (c.open_orders ? ', ' + c.open_orders + ' open' : ''));
     row('Value', custValue(c));
     var acts = h('div', { class: 'actions' });
@@ -767,7 +767,7 @@
     // details
     var inputs = {};
     var grid = h('div', { class: 'grid2' });
-    [['name', 'Name', 100], ['email', 'Email', 254], ['country', 'Country (two letters)', 2], ['city', 'City', 80], ['postal_code', 'Postal code', 12], ['address', 'Address', 500]].forEach(function (f) {
+    [['name', 'Name', 100], ['email', 'Email', 254], ['country', 'Country (two letters)', 2], ['city', 'City', 80], ['region', 'State or emirate', 60], ['postal_code', 'Postal code', 12], ['address', 'Address', 500]].forEach(function (f) {
       var el = f[0] === 'address' ? h('textarea', { rows: '2', maxlength: String(f[2]) }) : h('input', { type: f[0] === 'email' ? 'email' : 'text', maxlength: String(f[2]), list: f[0] === 'country' ? 'country-codes' : null });
       el.value = c[f[0]] || '';
       inputs[f[0]] = el;
@@ -838,7 +838,7 @@
   $('new-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target, body = {};
-    ['name', 'phone', 'country', 'email', 'product', 'quantity', 'channel', 'stage', 'order_date', 'first_contact_date', 'city',
+    ['name', 'phone', 'country', 'email', 'product', 'quantity', 'channel', 'stage', 'order_date', 'first_contact_date', 'city', 'region',
       'postal_code', 'address', 'unit_price', 'currency', 'marketing', 'notes'].forEach(function (k) {
       var el = formEl(f, k);
       el.classList.remove('bad');
@@ -861,10 +861,10 @@
   });
 
   /* ---------- import (Owner) ---------- */
-  var IMPORT_COLS = ['name', 'phone', 'country', 'email', 'city', 'address', 'postal_code', 'channel', 'first_contact_date', 'marketing',
+  var IMPORT_COLS = ['name', 'phone', 'country', 'email', 'city', 'region', 'address', 'postal_code', 'channel', 'first_contact_date', 'marketing',
     'product', 'quantity', 'stage', 'order_date', 'unit_price', 'currency', 'notes'];
   var ALIAS = { mobile: 'phone', whatsapp: 'phone', phone_number: 'phone', mobile_number: 'phone', full_name: 'name', customer: 'name',
-    postcode: 'postal_code', pin: 'postal_code', pin_code: 'postal_code', zip: 'postal_code', zip_code: 'postal_code',
+    state: 'region', emirate: 'region', postcode: 'postal_code', pin: 'postal_code', pin_code: 'postal_code', zip: 'postal_code', zip_code: 'postal_code',
     first_contact: 'first_contact_date', offers: 'marketing', date: 'order_date', qty: 'quantity', price: 'unit_price', note: 'notes', status: 'stage' };
   var IMPORT_MAX = 2000, CHUNK = 50;
   var IMP = { rows: [], report: null };
@@ -873,7 +873,7 @@
     var g = $('import-guide');
     clear(g);
     [['name, phone, country', 'Needed on every row. Phone with its country code, such as +971 50 123 4567; a local number is read using the country. Country as two letters: AE, IN, SA, QA, OM, KW, BH.'],
-      ['email, city, address, postal_code', 'Optional.'],
+      ['email, city, region, address, postal_code', 'Optional. Region is the state in India or the emirate in the UAE.'],
       ['channel', 'Where they reached you: whatsapp (if blank), phone, instagram or other.'],
       ['first_contact_date', 'The day they first messaged, as YYYY-MM-DD. Blank uses the order date, or today.'],
       ['marketing', 'yes only if they asked for news and offers, no if they said no, blank if never asked.'],

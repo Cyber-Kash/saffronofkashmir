@@ -108,12 +108,10 @@ export function validateOrder(body) {
     e.contact_pref = 'Choose WhatsApp or email.';
   }
 
+  // Required: the invoice goes to this address.
   v.email = text(body.email).toLowerCase();
-  if (v.email) {
-    if (v.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) e.email = 'Enter a valid email address.';
-  } else if (v.contact_pref === 'email') {
-    e.email = 'Enter your email address, or choose WhatsApp.';
-  }
+  if (!v.email) e.email = 'Enter your email address. We send your invoice there.';
+  else if (v.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) e.email = 'Enter a valid email address.';
 
   v.country = text(body.country);
   v.country_other = '';
@@ -131,8 +129,32 @@ export function validateOrder(body) {
   v.city = text(body.city);
   if (v.city.length < 2 || v.city.length > 80) e.city = 'Enter your city.';
 
-  v.address = text(body.address, true);
-  if (v.address.length < 5 || v.address.length > 500) e.address = 'Enter the full delivery address.';
+  // The address in the parts a courier asks for. The parts are stored as
+  // they are, and joined into `address` (one per line) for the console, the
+  // customer record and anything older that reads that column. A page
+  // opened before the parts existed sends one address box instead; it is
+  // taken as it is, so an order started during a deploy still goes through.
+  const parts = ['building', 'street', 'area', 'address2'].some(function (k) { return k in body; });
+  v.building = text(body.building);
+  v.street = text(body.street);
+  v.area = text(body.area);
+  v.address2 = text(body.address2);
+  if (parts) {
+    if (v.building.length < 1 || v.building.length > 120) e.building = 'Enter the flat, villa or house number and the building.';
+    if (v.street.length < 2 || v.street.length > 120) e.street = 'Enter the street.';
+    if (v.area.length < 2 || v.area.length > 120) e.area = 'Enter the area or locality.';
+    if (v.address2.length > 200) e.address2 = 'Keep this under 200 characters.';
+    v.address = [v.building, v.street, v.area, v.address2].filter(Boolean).join('\n');
+  } else {
+    v.address = text(body.address, true);
+    if (v.address.length < 5 || v.address.length > 500) e.address = 'Enter the full delivery address.';
+  }
+  // State in India, emirate in the UAE: both needed for delivery there.
+  v.region = text(body.region);
+  if (v.region.length > 60) e.region = 'Keep this under 60 characters.';
+  else if (parts && (v.country === 'IN' || v.country === 'AE') && v.region.length < 2) {
+    e.region = v.country === 'IN' ? 'Enter your state.' : 'Enter your emirate.';
+  }
 
   v.postal_code = text(body.postal_code).toUpperCase();
   if (v.country === 'IN') {
@@ -232,12 +254,14 @@ export async function handleOrder(request, env) {
       await env.ORDERS.prepare(
         'INSERT INTO orders (id, created_at, status, product, quantity, unit_price, currency, name, phone, email, ' +
         'country, country_other, city, address, postal_code, contact_pref, notes, consent_at, ref_first, ref_last, ' +
-        'stage_at, source, ip, net_country, net_region, net_city, net_tz, net_asn, net_org, journey, marketing_optin) ' +
-        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\', ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'stage_at, source, ip, net_country, net_region, net_city, net_tz, net_asn, net_org, journey, marketing_optin, ' +
+        'building, street, area, address2, region) ' +
+        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).bind(candidate, stamp, v.product.id, v.quantity, price.amount, price.currency, v.name, v.phone,
         v.email || null, v.country, v.country_other || null, v.city, v.address, v.postal_code || null,
         v.contact_pref, v.notes || null, stamp, v.ref_first, v.ref_last, stamp,
-        net.ip, net.net_country, net.net_region, net.net_city, net.net_tz, net.net_asn, net.net_org, journey, v.marketing).run();
+        net.ip, net.net_country, net.net_region, net.net_city, net.net_tz, net.net_asn, net.net_org, journey, v.marketing,
+        v.building || null, v.street || null, v.area || null, v.address2 || null, v.region || null).run();
       id = candidate;
     } catch (e) {
       if (!/UNIQUE|PRIMARY KEY|constraint/i.test(String(e && e.message))) {
@@ -252,7 +276,7 @@ export async function handleOrder(request, env) {
   try {
     await env.ORDERS.batch(customerSteps(env.ORDERS, {
       id: id, created_at: stamp, name: v.name, phone: v.phone, email: v.email || null, country: v.country,
-      city: v.city, address: v.address, postal_code: v.postal_code || null, source: 'web', marketing_optin: v.marketing
+      city: v.city, region: v.region || null, address: v.address, postal_code: v.postal_code || null, source: 'web', marketing_optin: v.marketing
     }, 'order form'));
   } catch (e) { /* linkUnlinked() catches it up */ }
 
