@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '7017477afb21';
+  var BUILD_ID = 'e50bf7540bd7';
 
   /* ---------- helpers ---------- */
 
@@ -1887,9 +1887,13 @@
       '          <div class="of-hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>\n' +
       '          <div class="of-field" data-field="consent">\n' +
       '            <label class="of-check"><input id="of-consent" type="checkbox" name="consent" required aria-describedby="of-consent-err"> ' +
-      'I agree that ' + esc(b.name) + ' may use these details to contact me about this order and deliver it, as the <a href="' + pageUrl('privacy-policy.html') + '">privacy policy</a> explains.</label>\n' +
+      'I agree that ' + esc(b.name) + ' may use these details to contact me about this order, check it is genuine and deliver it, as the <a href="' + pageUrl('privacy-policy.html') + '">privacy policy</a> explains.</label>\n' +
       '            <p class="of-error" id="of-consent-err" hidden></p>\n' +
       '          </div>\n' +
+      (o.marketingLabel ?
+        '          <div class="of-field" data-field="marketing">\n' +
+        '            <label class="of-check"><input id="of-marketing" type="checkbox" name="marketing"> ' + esc(o.marketingLabel) + '</label>\n' +
+        '          </div>\n' : '') +
       '          <div class="cf-turnstile" data-sitekey="' + esc(o.turnstileSiteKey || '') + '" data-action="order" data-theme="light"></div>\n' +
       '          <button type="submit" class="btn btn-primary of-submit">Send order</button>\n' +
       '          <p class="of-small">For delivery in India the estimate is in rupees. For everywhere else it uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a> for delivery times.</p>\n' +

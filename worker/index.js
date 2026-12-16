@@ -15,8 +15,9 @@
                             checked again here, then console.js checks the
                             person is on the team and what their role allows.
 
-   scheduled()              Monthly cron in wrangler.jsonc: deletes orders past
-                            the retention period in the privacy policy. */
+   scheduled()              Daily cron in wrangler.jsonc: deletes orders and
+                            customers past the retention period, and IP
+                            addresses after 90 days, as the privacy policy says. */
 
 import { json, handleOrder, purgeOld } from './orders.js';
 import { handleAdmin } from './console.js';

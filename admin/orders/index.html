@@ -10,7 +10,7 @@
      again by the Worker (worker/console.js), which also checks the person is
      on the team and what their role allows. No inline script or style:
      _headers gives this page a strict content security policy. -->
-<link rel="stylesheet" href="/assets/admin/orders.css?v=2">
+<link rel="stylesheet" href="/assets/admin/orders.css?v=3">
 </head>
 <body>
 
@@ -31,10 +31,13 @@
     <nav class="tabs" aria-label="Views">
       <button type="button" data-view="board" aria-selected="true">Board</button>
       <button type="button" data-view="list" aria-selected="false">List</button>
+      <button type="button" data-view="customers" aria-selected="false">Customers</button>
+      <button type="button" data-view="analytics" aria-selected="false" id="tab-analytics" hidden>Analytics</button>
       <button type="button" data-view="team" aria-selected="false" id="tab-team" hidden>Team</button>
     </nav>
     <div class="tools">
-      <input type="search" id="search" placeholder="Search order ID, name, phone or city" aria-label="Search orders">
+      <button type="button" class="btn primary" id="new-order">New order</button>
+      <input type="search" id="search" placeholder="Search order ID, name, phone or city" aria-label="Search">
       <button type="button" class="btn ghost" id="alerts" aria-pressed="false">Sound off</button>
       <button type="button" class="btn ghost" id="refresh">Refresh</button>
       <span class="who" id="who"></span>
@@ -70,10 +73,48 @@
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Order</th><th>Placed</th><th>Customer</th><th>Item</th><th>Total</th><th>Stage</th><th>Payment</th><th>Country</th></tr></thead>
+          <thead><tr><th>Order</th><th>Placed</th><th>Customer</th><th>Item</th><th>Total</th><th>Stage</th><th>Payment</th><th>Country</th><th>Trust</th></tr></thead>
           <tbody id="list-body"></tbody>
         </table>
       </div>
+    </section>
+
+    <section id="view-customers" aria-label="Customers" hidden>
+      <div class="filters">
+        <label class="field">Offers
+          <select id="f-mkt">
+            <option value="">Any</option>
+            <option value="yes">Said yes</option>
+            <option value="no">Said no</option>
+            <option value="unknown">Not asked</option>
+          </select>
+        </label>
+        <label class="field">Orders
+          <select id="f-cust">
+            <option value="">Any</option>
+            <option value="open">Has an open order</option>
+            <option value="ordered">Has ordered</option>
+            <option value="none">No order yet</option>
+          </select>
+        </label>
+        <span class="muted" id="cust-count"></span>
+        <span class="spacer"></span>
+        <span class="owner-only" hidden>
+          <button type="button" class="btn" id="import-open">Import contacts</button>
+          <a class="btn" id="export-yes" href="/api/admin/export/customers?marketing=yes">Export offers list</a>
+          <a class="btn ghost" id="export-all" href="/api/admin/export/customers">Export all</a>
+        </span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Mobile</th><th>Where</th><th>First contact</th><th>Last contact</th><th>Orders</th><th>Value</th><th>Offers</th></tr></thead>
+          <tbody id="cust-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-analytics" aria-label="Analytics" hidden>
+      <div id="analytics"></div>
     </section>
 
     <section id="view-team" aria-label="Team" hidden>
@@ -114,6 +155,70 @@
   </form>
 </dialog>
 
+<dialog id="new-dialog" class="wide-dialog">
+  <form id="new-form" novalidate>
+    <h2>New order</h2>
+    <p class="muted">For an order or enquiry that came in on WhatsApp, by phone or on Instagram. It joins the board and the customer list like a website order.</p>
+    <div class="grid2">
+      <label class="field">Name <input type="text" name="name" maxlength="100" required></label>
+      <label class="field">Mobile <input type="tel" name="phone" maxlength="30" required placeholder="+971 50 123 4567"></label>
+      <label class="field">Country <input type="text" name="country" maxlength="2" required list="country-codes" placeholder="AE"><span class="hint">Two letters: AE, IN, SA, QA, OM, KW, BH</span></label>
+      <label class="field">Email <input type="email" name="email" maxlength="254"></label>
+      <label class="field">Product <select name="product" required></select></label>
+      <label class="field">Quantity <input type="number" name="quantity" min="1" max="100" value="1"></label>
+      <label class="field">Came in on
+        <select name="channel"><option value="whatsapp">WhatsApp</option><option value="phone">Phone</option><option value="instagram">Instagram</option></select>
+      </label>
+      <label class="field">Stage
+        <select name="stage"><option value="new">New: still to reply</option><option value="contacted">Contacted: asked for details</option></select>
+      </label>
+      <label class="field">Order date <input type="date" name="order_date"><span class="hint">Leave blank for today</span></label>
+      <label class="field">First contact <input type="date" name="first_contact_date"><span class="hint">If they messaged before this order</span></label>
+      <label class="field">City <input type="text" name="city" maxlength="80"></label>
+      <label class="field">Postal code <input type="text" name="postal_code" maxlength="12"></label>
+      <label class="field wide">Address <textarea name="address" rows="2" maxlength="500"></textarea></label>
+      <label class="field">Price each <input type="number" name="unit_price" min="0" step="0.01"><span class="hint">Blank uses the price list</span></label>
+      <label class="field">Currency <select name="currency"><option value="">Price list</option><option value="AED">AED</option><option value="INR">INR</option></select></label>
+      <label class="field">News and offers
+        <select name="marketing"><option value="">Not asked</option><option value="yes">They said yes</option><option value="no">They said no</option></select>
+        <span class="hint">Only yes if the customer asked for it</span>
+      </label>
+      <label class="field wide">Note for the team <textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+    </div>
+    <p class="msg err" id="new-error" hidden></p>
+    <div class="actions">
+      <button class="btn primary" type="submit">Add order</button>
+      <button class="btn" type="button" id="new-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="import-dialog" class="wide-dialog">
+  <form id="import-form" novalidate>
+    <h2>Import contacts and orders</h2>
+    <p class="muted">For customers you already have on WhatsApp. One row per person, or per order. A phone number already in the list updates that customer instead of adding a second one, and the same order imported twice is kept once.</p>
+    <ol class="steps">
+      <li>Download the <a href="#" id="import-template">template</a>, fill it in Excel or Google Sheets, and save it as CSV.</li>
+      <li>Choose the file. Nothing is saved until you press Import.</li>
+    </ol>
+    <details class="guide">
+      <summary>What goes in each column</summary>
+      <dl class="kv" id="import-guide"></dl>
+    </details>
+    <label class="field">CSV file <input type="file" id="import-file" accept=".csv,text/csv"></label>
+    <div id="import-result"></div>
+    <div class="actions">
+      <button class="btn primary" type="button" id="import-go" hidden>Import</button>
+      <button class="btn" type="button" id="import-close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="country-codes">
+  <option value="AE"><option value="IN"><option value="SA"><option value="QA"><option value="OM"><option value="KW"><option value="BH">
+  <option value="GB"><option value="US"><option value="CA"><option value="AU"><option value="SG"><option value="MY">
+</datalist>
+
 <datalist id="couriers">
   <option value="Aramex"><option value="Blue Dart"><option value="Delhivery"><option value="DHL"><option value="DTDC">
   <option value="Emirates Post"><option value="FedEx"><option value="India Post"><option value="Shiprocket">
@@ -121,6 +226,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="/assets/admin/orders.js?v=2" defer></script>
+<script src="/assets/admin/orders.js?v=3" defer></script>
 </body>
 </html>

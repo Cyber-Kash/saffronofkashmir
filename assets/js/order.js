@@ -159,7 +159,11 @@
       website: (form.querySelector('[name="website"]') || {}).value || '',
       turnstile: tokenField ? tokenField.value : '',
       ref_first: window.sokRef ? window.sokRef.first() : '',
-      ref_last: window.sokRef ? window.sokRef.last() : ''
+      ref_last: window.sokRef ? window.sokRef.last() : '',
+      // Optional, unticked by default.
+      marketing: el('marketing') ? el('marketing').checked : false,
+      // The visit history main.js keeps in this browser, if it is allowed to.
+      journey: window.sokJourney ? window.sokJourney() : null
     };
   }
 
