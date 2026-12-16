@@ -525,6 +525,8 @@
 
     function choose(state) {
       try { localStorage.setItem(KEY, state); } catch (e) { /* private mode */ }
+      // Declining also clears the visit history below, at once.
+      if (state === 'denied') { try { localStorage.removeItem('sok_journey'); } catch (e) { /* private mode */ } }
       updateGa(state);
       if (state === 'granted') startPixel();
     }
@@ -570,6 +572,66 @@
     GEO().then(function (country) {
       if (inRegion(country)) showBanner();
       else startPixel();   // consent defaults are already granted here; nothing is stored
+    });
+  })();
+
+  // Visit history (operations console, release 2).
+  // When this browser first and last visited, how many visits and pages, and
+  // which product pages it opened. It stays in localStorage (sok_journey) and
+  // leaves only inside the order form (order.js), so the team can see how a
+  // buyer found the product. Nothing is sent on any other page. Off for
+  // browsers that send Global Privacy Control; in the consent regions it
+  // starts only after Accept, and Decline clears it.
+  (function () {
+    var KEY = 'sok_journey', IDLE = 30 * 60 * 1000, MAX_PRODUCTS = 30;
+    var cfg = window.sokConsent || { regions: [] };
+
+    function gpc() { try { return navigator.globalPrivacyControl === true; } catch (e) { return false; } }
+    function consent() { try { return localStorage.getItem('sok_consent'); } catch (e) { return null; } }
+    function read() {
+      try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); return j && typeof j === 'object' ? j : null; }
+      catch (e) { return null; }
+    }
+    function clear() { try { localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+
+    function record() {
+      var now = new Date(), j = read();
+      if (!j || j.v !== 1) {
+        j = { v: 1, first: now.toISOString(), visits: 0, pages: 0, products: {},
+          landing: location.pathname.slice(0, 120) };
+      }
+      var last = j.last ? Date.parse(j.last) : 0;
+      if (!last || now.getTime() - last > IDLE) j.visits += 1;
+      j.pages += 1;
+      j.last = now.toISOString();
+      // Product pages are /products/<id>/ and /in/products/<id>/; the id is
+      // the URL slug (tools/check_product_ids.py keeps them equal).
+      var m = /^\/(?:in\/)?products\/([a-z0-9-]+)\/?$/.exec(location.pathname);
+      if (m && (j.products[m[1]] || Object.keys(j.products).length < MAX_PRODUCTS)) {
+        j.products[m[1]] = (j.products[m[1]] || 0) + 1;
+      }
+      // Touch screens are phones or tablets, split by their shorter side;
+      // anything with a mouse is a desktop, whatever its window size.
+      var touch = false, side = 0;
+      try { touch = window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* old browser */ }
+      try { side = Math.min(screen.width, screen.height); } catch (e) { side = window.innerWidth; }
+      j.device = !touch ? 'desktop' : side < 600 ? 'phone' : 'tablet';
+      j.lang = String(navigator.language || '').slice(0, 15);
+      try { localStorage.setItem(KEY, JSON.stringify(j)); } catch (e) { /* private mode or full */ }
+    }
+
+    window.sokJourney = function () {
+      if (gpc() || consent() === 'denied') return null;
+      return read();
+    };
+
+    if (gpc() || consent() === 'denied') { clear(); return; }
+    if (consent() === 'granted') { record(); return; }
+    GEO().then(function (country) {
+      var inRegion = country ? cfg.regions.indexOf(country) !== -1 : (function () {
+        try { return /^Europe\//.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (e) { return true; }
+      })();
+      if (!inRegion) record();
     });
   })();
 

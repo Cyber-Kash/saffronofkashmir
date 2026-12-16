@@ -27,8 +27,9 @@
     "ACCESS_TEAM_DOMAIN": "soft-morning-d8fb.cloudflareaccess.com",
     "ACCESS_AUD": "3024350547c59da719d7087ff3d2be7483f6170fc0cd2e23e99c3527fadfc6fa"
   },
-  // 03:17 UTC on the 1st of each month: delete orders past retention.
+  // 03:17 UTC every day: delete orders and customers past retention, and
+  // blank IP addresses older than 90 days (worker/orders.js purgeOld).
   "triggers": {
-    "crons": ["17 3 1 * *"]
+    "crons": ["17 3 * * *"]
   }
 }

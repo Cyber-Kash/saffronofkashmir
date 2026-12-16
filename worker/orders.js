@@ -1,7 +1,7 @@
 /* The order form's server side (run guide P2-09).
 
    POST /api/order                 a customer's order, from /order/
-   scheduled()                     monthly deletion of orders past retention
+   scheduled()                     daily clean-up: old orders, customers and IPs
 
    The team's side of the same table, /api/admin/*, is worker/console.js.
 
@@ -12,10 +12,12 @@ import site from '../data/site-data.json' with { type: 'json' };
 // The India price rule lives once, in templates.js (inrFor), so the India
 // store page, the order form estimate and the stored order always agree.
 import T from '../assets/admin/templates.js';
+import { cleanJourney, network, customerSteps } from './customers.js';
 
 const ORDER_CFG = site.order || {};
 const COUNTRY_CODES = (ORDER_CFG.countries || []).map(function (c) { return c.code; });
 const MAX_QTY = ORDER_CFG.maxQuantity || 20;
+export const IP_DAYS = 90;
 const MAX_BODY = 16 * 1024;
 
 // A to H, J to N, P to Z and 2 to 9: no I, O, 0 or 1 to misread. 32 symbols,
@@ -151,6 +153,11 @@ export function validateOrder(body) {
   v.ref_first = ref(body.ref_first);
   v.ref_last = ref(body.ref_last);
 
+  // Optional and unticked by default: offers by email or WhatsApp.
+  v.marketing = body.marketing === true ? 1 : 0;
+  // The browser's own visit history, only ever sent with this form.
+  v.journey = cleanJourney(body.journey);
+
   return { errors: e, value: v };
 }
 
@@ -214,6 +221,10 @@ export async function handleOrder(request, env) {
   const price = unitPrice(v.product, v.country);
   const now = new Date();
   const stamp = now.toISOString();
+  // What Cloudflare knows about the connection that sent the form: kept to
+  // check the order is genuine. The IP is blanked after 90 days (purgeOld).
+  const net = network(request);
+  const journey = v.journey ? JSON.stringify(v.journey) : null;
   let id = null;
   for (let i = 0; i < 5 && !id; i++) {
     const candidate = newOrderId(now);
@@ -221,11 +232,12 @@ export async function handleOrder(request, env) {
       await env.ORDERS.prepare(
         'INSERT INTO orders (id, created_at, status, product, quantity, unit_price, currency, name, phone, email, ' +
         'country, country_other, city, address, postal_code, contact_pref, notes, consent_at, ref_first, ref_last, ' +
-        'stage_at, source) ' +
-        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\')'
+        'stage_at, source, ip, net_country, net_region, net_city, net_tz, net_asn, net_org, journey, marketing_optin) ' +
+        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\', ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).bind(candidate, stamp, v.product.id, v.quantity, price.amount, price.currency, v.name, v.phone,
         v.email || null, v.country, v.country_other || null, v.city, v.address, v.postal_code || null,
-        v.contact_pref, v.notes || null, stamp, v.ref_first, v.ref_last, stamp).run();
+        v.contact_pref, v.notes || null, stamp, v.ref_first, v.ref_last, stamp,
+        net.ip, net.net_country, net.net_region, net.net_city, net.net_tz, net.net_asn, net.net_org, journey, v.marketing).run();
       id = candidate;
     } catch (e) {
       if (!/UNIQUE|PRIMARY KEY|constraint/i.test(String(e && e.message))) {
@@ -234,6 +246,15 @@ export async function handleOrder(request, env) {
     }
   }
   if (!id) return json({ error: 'could not save' }, 500);
+
+  // The customer record. A failure here never loses the order: the console
+  // links any order without a customer the next time it loads.
+  try {
+    await env.ORDERS.batch(customerSteps(env.ORDERS, {
+      id: id, created_at: stamp, name: v.name, phone: v.phone, email: v.email || null, country: v.country,
+      city: v.city, address: v.address, postal_code: v.postal_code || null, source: 'web', marketing_optin: v.marketing
+    }, 'order form'));
+  } catch (e) { /* linkUnlinked() catches it up */ }
 
   return json({
     id: id,
@@ -245,15 +266,27 @@ export async function handleOrder(request, env) {
   }, 201);
 }
 
-// Monthly cron. The privacy policy promises deletion after the retention
-// period, so this is the code that keeps that promise.
+// Daily cron. The privacy policy promises deletion after the retention
+// period and the IP address after 90 days, so this is the code that keeps
+// those promises. One batch, so it is one query against the free plan's limit.
 export async function purgeOld(env, now) {
   if (!env.ORDERS) return 0;
+  const db = env.ORDERS;
   const years = ORDER_CFG.retentionYears || 3;
-  const cut = new Date(now || Date.now());
+  const t = now ? new Date(now).getTime() : Date.now();
+  const cut = new Date(t);
   cut.setUTCFullYear(cut.getUTCFullYear() - years);
-  const out = await env.ORDERS.prepare('DELETE FROM orders WHERE created_at < ?').bind(cut.toISOString()).run();
-  // The timeline goes with its order: nothing about a deleted order is kept.
-  await env.ORDERS.prepare('DELETE FROM order_events WHERE order_id NOT IN (SELECT id FROM orders)').run();
-  return out && out.meta ? out.meta.changes : 0;
+  const ipCut = new Date(t - IP_DAYS * 24 * 3600 * 1000).toISOString();
+  const out = await db.batch([
+    db.prepare('DELETE FROM orders WHERE created_at < ?').bind(cut.toISOString()),
+    // The timeline goes with its order: nothing about a deleted order is kept.
+    db.prepare('DELETE FROM order_events WHERE order_id NOT IN (SELECT id FROM orders)'),
+    // The privacy policy promises the IP address goes after 90 days.
+    db.prepare('UPDATE orders SET ip = NULL WHERE ip IS NOT NULL AND created_at < ?').bind(ipCut),
+    // A customer goes once no orders remain and the last contact is old.
+    db.prepare('DELETE FROM customers WHERE last_contact_at < ? AND id NOT IN (SELECT customer_id FROM orders WHERE customer_id IS NOT NULL)').bind(cut.toISOString()),
+    db.prepare('DELETE FROM customer_events WHERE customer_id <> 0 AND customer_id NOT IN (SELECT id FROM customers)'),
+    db.prepare('DELETE FROM customer_events WHERE customer_id = 0 AND at < ?').bind(cut.toISOString())
+  ]);
+  return out && out[0] && out[0].meta ? out[0].meta.changes : 0;
 }

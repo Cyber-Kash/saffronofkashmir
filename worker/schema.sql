@@ -42,10 +42,24 @@ CREATE TABLE IF NOT EXISTS orders (
   courier        TEXT,
   tracking       TEXT,
   source         TEXT NOT NULL DEFAULT 'web' CHECK (source IN ('web','whatsapp','phone','instagram','test')),
-  version        INTEGER NOT NULL DEFAULT 0      -- +1 on every change; stops two people overwriting each other
+  version        INTEGER NOT NULL DEFAULT 0,     -- +1 on every change; stops two people overwriting each other
+  -- Added by migration 003, in this order, so they sit last.
+  customer_id    INTEGER,                        -- customers.id; filled at order time, or by the console's catch-up
+  ip             TEXT,                           -- CF-Connecting-IP of the order form; blanked after 90 days
+  net_country    TEXT,                           -- what Cloudflare reads from that IP
+  net_region     TEXT,
+  net_city       TEXT,
+  net_tz         TEXT,
+  net_asn        INTEGER,
+  net_org        TEXT,                           -- the network provider's name
+  journey        TEXT,                           -- JSON visit history sent by the browser with the form
+  marketing_optin INTEGER,                       -- 1 when the offers box was ticked
+  import_key     TEXT                            -- imported orders only; a re-import of the same row is skipped
 );
 CREATE INDEX IF NOT EXISTS orders_created_at ON orders (created_at);
 CREATE INDEX IF NOT EXISTS orders_status ON orders (status);
+CREATE INDEX IF NOT EXISTS orders_customer ON orders (customer_id);
+CREATE UNIQUE INDEX IF NOT EXISTS orders_import_key ON orders (import_key);
 
 -- The timeline. One row per change or note, written in the same database
 -- step as the change. The console has no way to edit or delete a row; the
@@ -71,3 +85,41 @@ CREATE TABLE IF NOT EXISTS staff (
   added_by       TEXT,
   last_seen      TEXT
 );
+
+-- One customer per phone number (digits with the country code). Orders from
+-- the website, from staff and from the WhatsApp import all land here. Deleted
+-- by the daily clean-up once no orders remain and there has been no contact
+-- for the retention period.
+CREATE TABLE IF NOT EXISTS customers (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone          TEXT NOT NULL UNIQUE,
+  name           TEXT NOT NULL,
+  email          TEXT,
+  country        TEXT,
+  city           TEXT,
+  address        TEXT,
+  postal_code    TEXT,
+  first_contact_at TEXT NOT NULL,
+  first_channel  TEXT NOT NULL CHECK (first_channel IN ('web','whatsapp','phone','instagram','other')),
+  last_contact_at TEXT NOT NULL,
+  marketing      TEXT NOT NULL DEFAULT 'unknown' CHECK (marketing IN ('yes','no','unknown')),
+  marketing_at   TEXT,
+  marketing_source TEXT,
+  staff_edited   INTEGER NOT NULL DEFAULT 0,     -- 1 once staff set name or email: forms never overwrite them
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT,
+  version        INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS customers_last_contact ON customers (last_contact_at);
+
+-- The customer's timeline: notes, imports, edits and marketing changes.
+-- customer_id 0 holds console-wide entries such as exports.
+CREATE TABLE IF NOT EXISTS customer_events (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id    INTEGER NOT NULL,
+  at             TEXT NOT NULL,
+  actor          TEXT NOT NULL,
+  kind           TEXT NOT NULL CHECK (kind IN ('note','import','edit','marketing','export')),
+  detail         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS customer_events_customer ON customer_events (customer_id, id);

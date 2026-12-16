@@ -8,6 +8,17 @@
    GET   /api/admin/staff                 the team (Owner only)
    POST  /api/admin/staff                 add a person (Owner only)
    PATCH /api/admin/staff/<email>         change name, role, on or off (Owner only)
+   POST  /api/admin/orders                an order taken on WhatsApp, phone or Instagram
+   GET   /api/admin/customers             the customer list (worker/customers.js)
+   GET   /api/admin/customers/<id>        one customer, orders and timeline
+   PATCH /api/admin/customers/<id>        edit details or marketing permission
+   POST  /api/admin/customers/<id>/notes  add a note to the customer's timeline
+   POST  /api/admin/import                WhatsApp import, 50 rows a call (Owner only)
+   GET   /api/admin/analytics             the Analytics tab (Owner only)
+   GET   /api/admin/export/customers      CSV, optionally offers-yes only (Owner only)
+
+   Every order this file returns goes through present(): only the Owner
+   receives the IP address.
 
    Two locks. Cloudflare Access decides who can reach /admin at all and
    index.js checks its token again. This file is the second lock: the email
@@ -22,6 +33,8 @@
 
 import site from '../data/site-data.json' with { type: 'json' };
 import { json, text, sameOrigin, readJson, productName } from './orders.js';
+import { scoreOrders, present, listCustomers, getCustomer, changeCustomer, addCustomerNote, staffOrder, importRows,
+  analytics, exportCustomers } from './customers.js';
 
 export const STAGES = ['new', 'contacted', 'confirmed', 'packed', 'shipped', 'delivered', 'on_hold', 'cancelled', 'returned'];
 const MAIN = ['new', 'contacted', 'confirmed', 'packed', 'shipped', 'delivered'];
@@ -71,8 +84,28 @@ export async function handleAdmin(request, env, path, email) {
 
   if (path === '/api/admin/me') return getMe(env, me, method);
   if (path === '/api/admin/orders') {
+    if (method === 'GET') return listOrders(env, me);
+    if (method === 'POST') return staffOrder(request, env, me);
+    return err(405, 'method', 'Use GET or POST.');
+  }
+  if (path === '/api/admin/customers') {
     if (method !== 'GET') return err(405, 'method', 'Use GET.');
-    return listOrders(env);
+    return listCustomers(env);
+  }
+  let c = /^\/api\/admin\/customers\/([0-9]{1,12})(\/notes)?$/.exec(path);
+  if (c) {
+    const cid = Number(c[1]);
+    if (c[2]) return method === 'POST' ? addCustomerNote(request, env, me, cid) : err(405, 'method', 'Use POST.');
+    if (method === 'GET') return getCustomer(env, cid, me);
+    if (method === 'PATCH') return changeCustomer(request, env, me, cid);
+    return err(405, 'method', 'Use GET or PATCH.');
+  }
+  if (path === '/api/admin/import' || path === '/api/admin/analytics' || path === '/api/admin/export/customers') {
+    if (me.role !== 'owner') return err(403, 'owner_only', 'Only the Owner can use this.');
+    if (path === '/api/admin/import') return method === 'POST' ? importRows(request, env, me) : err(405, 'method', 'Use POST.');
+    if (method !== 'GET') return err(405, 'method', 'Use GET.');
+    if (path === '/api/admin/analytics') return analytics(env);
+    return exportCustomers(env, me, new URL(request.url));
   }
   let m = /^\/api\/admin\/orders\/([^/]+)\/notes$/.exec(path);
   if (m) {
@@ -82,7 +115,7 @@ export async function handleAdmin(request, env, path, email) {
   m = /^\/api\/admin\/orders\/([^/]+)$/.exec(path);
   if (m) {
     const id = decodeURIComponent(m[1]);
-    if (method === 'GET') return getOrder(env, id);
+    if (method === 'GET') return getOrder(env, id, me);
     if (method === 'PATCH') return changeOrder(request, env, me, id);
     return err(405, 'method', 'Use GET or PATCH.');
   }
@@ -121,9 +154,19 @@ async function names(env) {
   return out;
 }
 
-async function listOrders(env) {
+async function listOrders(env, me) {
   const res = await env.ORDERS.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT ?').bind(LIST_LIMIT).all();
-  return json(Object.assign({ orders: res.results || [], limit: LIST_LIMIT }, meta()));
+  const orders = scoreOrders(res.results || []).map(function (o) { return present(o, me.role); });
+  return json(Object.assign({ orders: orders, limit: LIST_LIMIT }, meta()));
+}
+
+// One order, scored against the other orders from the same phone or IP.
+async function shown(env, o, me) {
+  const res = await env.ORDERS.prepare('SELECT * FROM orders WHERE phone = ? OR (ip IS NOT NULL AND ip = ?) OR id = ?')
+    .bind(o.phone, o.ip || '', o.id).all();
+  const all = scoreOrders(res.results || [o]);
+  const mine = all.filter(function (x) { return x.id === o.id; })[0] || scoreOrders([o])[0];
+  return present(mine, me.role);
 }
 
 async function loadOrder(env, id) {
@@ -141,10 +184,10 @@ async function loadEvents(env, id) {
   });
 }
 
-async function getOrder(env, id) {
+async function getOrder(env, id, me) {
   const o = await loadOrder(env, id);
   if (!o) return err(404, 'not_found', 'No such order.');
-  return json({ order: o, events: await loadEvents(env, id), names: await names(env) });
+  return json({ order: await shown(env, o, me), events: await loadEvents(env, id), names: await names(env) });
 }
 
 // The rules for a stage move, applied to the order as it will be after the
@@ -188,7 +231,7 @@ async function changeOrder(request, env, me, id) {
   const o = await loadOrder(env, id);
   if (!o) return err(404, 'not_found', 'No such order.');
   if (b.version !== o.version) {
-    return err(409, 'stale', 'Someone else changed this order. Showing the latest.', { order: o });
+    return err(409, 'stale', 'Someone else changed this order. Showing the latest.', { order: present(o, me.role) });
   }
 
   const next = Object.assign({}, o);
@@ -234,7 +277,7 @@ async function changeOrder(request, env, me, id) {
     events.push(['stage', d]);
   }
 
-  if (!events.length) return json({ order: o, events: [], changed: false });
+  if (!events.length) return json({ order: await shown(env, o, me), events: [], changed: false });
 
   // Timeline rows first, each only if the order is still at the version we
   // read; then the update, which moves the version on. In one batch, so a
@@ -252,9 +295,9 @@ async function changeOrder(request, env, me, id) {
   const out = await db.batch(steps);
   const last = out[out.length - 1];
   if (!last || !last.meta || !last.meta.changes) {
-    return err(409, 'stale', 'Someone else changed this order. Showing the latest.', { order: await loadOrder(env, id) });
+    return err(409, 'stale', 'Someone else changed this order. Showing the latest.', { order: present(await loadOrder(env, id), me.role) });
   }
-  return json({ order: await loadOrder(env, id), events: await loadEvents(env, id), changed: true });
+  return json({ order: await shown(env, await loadOrder(env, id), me), events: await loadEvents(env, id), changed: true });
 }
 
 async function addNote(request, env, me, id) {

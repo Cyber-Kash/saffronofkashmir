@@ -19,13 +19,15 @@
   var PAY = { unpaid: 'Unpaid', paid: 'Paid', refunded: 'Refunded', cod: 'Cash on delivery' };
   var METHOD = { bank: 'Bank transfer', upi: 'UPI', card: 'Card or payment link', cash: 'Cash', cod: 'Cash on delivery', other: 'Other' };
   var FIELD = { payment_method: 'Payment method', payment_status: 'Payment', courier: 'Courier', tracking: 'Tracking number', reason: 'Reason' };
+  var TRUST = { high: 'High', medium: 'Medium', low: 'Low' };
   var POLL_MS = 60 * 1000;
   var DELIVERED_DAYS = 30;
 
   var S = {
     me: null, orders: [], products: {}, late: { newHours: 24, shippedDaysIndia: 5, shippedDaysOther: 8 },
     view: 'board', q: '', mobileStage: 'new', open: null, openEvents: [], names: {}, seen: null,
-    sound: false, unseen: 0, timer: null
+    sound: false, unseen: 0, timer: null,
+    customers: [], custLoaded: false, openCust: null, custOrders: [], custEvents: []
   };
 
   /* ---------- small helpers ---------- */
@@ -142,6 +144,8 @@
       S.me = me;
       $('who').textContent = me.name + (me.role === 'owner' ? ' (Owner)' : '');
       $('tab-team').hidden = me.role !== 'owner';
+      $('tab-analytics').hidden = me.role !== 'owner';
+      Array.prototype.forEach.call(document.querySelectorAll('.owner-only'), function (n) { n.hidden = me.role !== 'owner'; });
       $('loading').hidden = true;
       $('app').hidden = false;
       S.sound = store('sok_ops_sound') === '1';
@@ -173,11 +177,11 @@
       $('msg').hidden = true;
       render();
       if (fresh.length && !firstTime) alertNew(fresh);
-      return fresh.length;
       if (S.open) {
         var now = incoming.filter(function (o) { return o.id === S.open.id; })[0];
         if (now && now.version !== S.open.version) openOrder(now.id, true);
       }
+      return fresh.length;
     }).catch(function (e) {
       var m = $('msg');
       m.textContent = e.message;
@@ -237,6 +241,7 @@
     renderStats();
     if (S.view === 'board') renderBoard();
     if (S.view === 'list') renderList();
+    if (S.view === 'customers') renderCustomers();
   }
 
   function renderStats() {
@@ -275,7 +280,9 @@
       h('div', { class: 'row' }, h('span', { class: 'id', text: o.id }), h('span', { class: 'age' + (late ? ' late' : ''), title: 'In this stage since ' + when(stageTime(o)), text: (late ? 'Late, ' : '') + ago(stageTime(o)) })),
       h('div', { class: 'name', text: o.name }),
       h('div', { class: 'item', text: item(o) }),
-      h('div', { class: 'row foot' }, h('span', { class: 'total', text: total(o) }), h('span', null, h('span', { class: 'badge ' + pk, text: PAY[pk] }), ' ', h('span', { class: 'muted', text: country(o) }))));
+      h('div', { class: 'row foot' }, h('span', { class: 'total', text: total(o) }), h('span', null,
+        o.trust && o.trust.level === 'low' ? h('span', { class: 'trust low', title: 'Trust ' + o.trust.score + ' of 100', text: 'Check' }) : null, ' ',
+        h('span', { class: 'badge ' + pk, text: PAY[pk] }), ' ', h('span', { class: 'muted', text: country(o) }))));
     return c;
   }
 
@@ -332,9 +339,10 @@
         h('td', { text: total(o) }),
         h('td', null, h('span', { class: 'pill', stage: o.status, text: STAGE[o.status] || o.status }), isLate(o) ? h('span', { class: 'age late', text: ' Late' }) : null),
         h('td', null, h('span', { class: 'badge ' + pk, text: PAY[pk] })),
-        h('td', { text: country(o) })));
+        h('td', { text: country(o) }),
+        h('td', null, o.trust ? h('span', { class: 'trust ' + o.trust.level, text: String(o.trust.score) }) : null)));
     });
-    if (!rows.length) add(body, h('tr', null, h('td', { colspan: '8', class: 'muted', text: 'No orders match.' })));
+    if (!rows.length) add(body, h('tr', null, h('td', { colspan: '9', class: 'muted', text: 'No orders match.' })));
     $('list-count').textContent = rows.length + ' of ' + S.orders.length + ' orders';
   }
 
@@ -444,23 +452,25 @@
   /* ---------- order drawer ---------- */
   function openOrder(id, quiet) {
     return api('GET', '/api/admin/orders/' + encodeURIComponent(id)).then(function (d) {
-      S.open = d.order; S.openEvents = d.events || []; S.names = d.names || {};
+      S.openCust = null;
+      S.open = d.order; S.openEvents = d.events || []; S.names = Object.assign({}, S.names, d.names || {});
       replaceOrder(d.order);
       if (!quiet) render();
       renderDrawer();
       $('backdrop').hidden = false;
       var dr = $('drawer');
-      if (dr.hidden) { dr.hidden = false; dr.focus(); }
+      if (dr.hidden) dr.hidden = false;
+      if (!quiet) dr.focus();
     }).catch(function (e) { toast(e.message, true); });
   }
   function closeDrawer() {
-    S.open = null;
+    S.open = null; S.openCust = null;
     $('drawer').hidden = true;
     $('backdrop').hidden = true;
   }
   $('backdrop').addEventListener('click', closeDrawer);
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !$('drawer').hidden && !$('move-dialog').open) closeDrawer();
+    if (e.key === 'Escape' && !$('drawer').hidden && !document.querySelector('dialog[open]')) closeDrawer();
   });
 
   function waLink(o, text) {
@@ -474,6 +484,8 @@
       '. We will send you the tracking number as soon as it ships.']);
     if (o.tracking) out.push(['Shipped', 'Hi ' + name + ', your order ' + o.id + ' has shipped' + (o.courier ? ' with ' + o.courier : '') +
       '. Tracking number: ' + o.tracking + '.']);
+    if (o.status === 'delivered') out.push(['Ask for feedback', 'Hi ' + name + ', this is Saffron of Kashmir. Your order ' + o.id +
+      ' should be with you now. How did you find the saffron? A line back here helps us a lot.']);
     return out;
   }
 
@@ -535,11 +547,12 @@
     row('Prefers', o.contact_pref === 'email' ? 'Email' : 'WhatsApp');
     row('Address', addr);
     row('Their note', o.notes);
+    row('News and offers', o.marketing_optin === 1 ? 'Ticked yes on the order form' : null);
     add(body, h('div', { class: 'box' }, h('h3', { text: 'Customer' }), kv,
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: 'Copy address', onclick: function () {
         var t = o.name + '\n' + addr + '\n' + o.phone;
         (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Address copied'); }, function () { toast('Copy did not work in this browser', true); });
-      } }))));
+      } }), o.customer_id ? h('button', { type: 'button', class: 'btn small', text: 'Open customer', onclick: function () { openCustomer(o.customer_id); } }) : null)));
 
     // order
     var kv2 = h('dl', { class: 'kv' });
@@ -547,6 +560,7 @@
     add(kv2, [h('dt', { text: 'Estimate' }), h('dd', { text: total(o) + ' (' + money(o.unit_price, o.currency) + ' each), plus delivery' })]);
     if (o.ref_first || o.ref_last) add(kv2, [h('dt', { text: 'Came from' }), h('dd', { text: [o.ref_first, o.ref_last && o.ref_last !== o.ref_first ? 'last ' + o.ref_last : ''].filter(Boolean).join(', ') })]);
     add(body, h('div', { class: 'box' }, h('h3', { text: 'Order' }), kv2));
+    add(body, trustBox(o));
 
     // payment and shipping
     var ps = h('select', { 'aria-label': 'Payment status' }, Object.keys(PAY).filter(function (k) { return k !== 'cod'; }).map(function (k) { return h('option', { value: k, text: PAY[k] }); }));
@@ -586,6 +600,523 @@
           S.openEvents = d.events || S.openEvents; renderDrawer(); toast('Note added');
         }).catch(function (e) { toast(e.message, true); });
       } })), tl));
+  }
+
+  // The trust check, with the visit history and network it was worked out
+  // from. The Worker computes it on every read; only the Owner gets the IP.
+  function trustBox(o) {
+    var box = h('div', { class: 'box' }, h('h3', { text: 'Trust check' }));
+    var tr = o.trust;
+    if (tr) {
+      add(box, h('p', null, h('span', { class: 'trust ' + tr.level, text: TRUST[tr.level] + ', ' + tr.score + ' of 100' })));
+      add(box, h('ul', { class: 'reasons' }, tr.reasons.map(function (r) {
+        return h('li', null, h('span', { class: 'pts ' + (r.points > 0 ? 'up' : r.points < 0 ? 'down' : 'zero'), text: r.points > 0 ? '+' + r.points : String(r.points) }), h('span', { text: r.text }));
+      })));
+      add(box, h('p', { class: 'muted', text: 'Starts at 50 and moves with each line above. A guide to which orders to check on WhatsApp before packing, never a reason on its own to refuse one.' }));
+    }
+    var j = o.journey;
+    add(box, h('h4', { text: 'Visits before this order' }));
+    if (j) {
+      var kv = h('dl', { class: 'kv' });
+      var prods = Object.keys(j.products || {}).map(function (k) { return (S.products[k] || k) + ' (' + j.products[k] + ')'; }).join(', ');
+      [['First visit', when(j.first)], ['Last visit', when(j.last)], ['Visits', String(j.visits || 1)], ['Pages viewed', String(j.pages || 0)],
+        ['Product pages', prods || 'None'], ['Landed on', j.landing], ['Device', j.device], ['Language', j.lang]].forEach(function (r) {
+        if (r[1]) add(kv, [h('dt', { text: r[0] }), h('dd', { text: r[1] })]);
+      });
+      add(box, kv);
+    } else {
+      add(box, h('p', { class: 'muted', text: o.source === 'web' ? 'None sent. The browser blocks it, the visitor declined cookies, or the order came before 16 Dec 2026.' : 'Taken by the team, so there is no visit history.' }));
+    }
+    add(box, h('h4', { text: 'Network' }));
+    if (o.net_country || o.net_city || o.net_org) {
+      var kn = h('dl', { class: 'kv' });
+      [['Location', [o.net_city, o.net_region, o.net_country].filter(Boolean).join(', ')], ['Provider', (o.net_org || '') + (o.net_asn ? ' (AS' + o.net_asn + ')' : '')],
+        ['Time zone', o.net_tz]].forEach(function (r) { if (r[1]) add(kn, [h('dt', { text: r[0] }), h('dd', { text: r[1] })]); });
+      if (S.me.role === 'owner') add(kn, [h('dt', { text: 'IP address' }), h('dd', { class: 'mono', text: o.ip || 'Deleted after 90 days' })]);
+      add(box, kn);
+      add(box, h('p', { class: 'muted', text: 'Read by Cloudflare from the IP address the order was sent from. A mobile network, a VPN or iCloud Private Relay can show a different city or country.' }));
+    } else {
+      add(box, h('p', { class: 'muted', text: o.source === 'web' ? 'Not recorded: the order came before 16 Dec 2026.' : 'Taken by the team, so there is no network record.' }));
+    }
+    return box;
+  }
+
+  /* ---------- customers ---------- */
+  var CH = { web: 'Website', whatsapp: 'WhatsApp', phone: 'Phone', instagram: 'Instagram', other: 'Other' };
+  var OFFERS = { yes: 'Said yes', no: 'Said no', unknown: 'Not asked' };
+  var ACTOR = { 'order form': 'The customer, on the order form', system: 'The console' };
+  var EDIT_FIELD = { name: 'Name', email: 'Email', city: 'City', address: 'Address', postal_code: 'Postal code', country: 'Country' };
+  function actor(a) { return S.names[a] || ACTOR[a] || a; }
+  function custValue(c) {
+    return [c.value_aed > 0 ? money(c.value_aed, 'AED') : '', c.value_inr > 0 ? money(c.value_inr, 'INR') : ''].filter(Boolean).join(', ');
+  }
+  function matchesCust(c) {
+    if (!S.q) return true;
+    var q = S.q.toLowerCase(), digits = q.replace(/[^0-9]/g, '');
+    if ([c.name, c.email, c.city, c.country].join(' ').toLowerCase().indexOf(q) !== -1) return true;
+    return digits.length >= 4 && String(c.phone).indexOf(digits) !== -1;
+  }
+  function offersPill(m) { return h('span', { class: 'offers ' + (m || 'unknown'), text: 'Offers: ' + (OFFERS[m] || OFFERS.unknown) }); }
+
+  function loadCustomers() {
+    return api('GET', '/api/admin/customers').then(function (d) {
+      S.customers = d.customers || []; S.custLoaded = true;
+      if (S.view === 'customers') renderCustomers();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  function renderCustomers() {
+    var mk = $('f-mkt').value, oc = $('f-cust').value;
+    var rows = S.customers.filter(function (c) {
+      if (!matchesCust(c)) return false;
+      if (mk && c.marketing !== mk) return false;
+      if (oc === 'open' && !(c.open_orders > 0)) return false;
+      if (oc === 'ordered' && !(c.orders > 0)) return false;
+      if (oc === 'none' && c.orders > 0) return false;
+      return true;
+    });
+    var body = $('cust-body');
+    clear(body);
+    rows.forEach(function (c) {
+      add(body, h('tr', { class: 'click', tabindex: '0', onclick: function () { openCustomer(c.id); },
+        onkeydown: function (e) { if (e.key === 'Enter') openCustomer(c.id); } },
+        h('td', { text: c.name }),
+        h('td', { class: 'mono', text: '+' + c.phone }),
+        h('td', { text: [c.city, c.country].filter(Boolean).join(', ') }),
+        h('td', { text: day(c.first_contact_at) + ', ' + (CH[c.first_channel] || c.first_channel) }),
+        h('td', { title: when(c.last_contact_at), text: ago(c.last_contact_at) + ' ago' }),
+        h('td', { text: c.orders + (c.open_orders ? ' (' + c.open_orders + ' open)' : '') }),
+        h('td', { text: custValue(c) }),
+        h('td', null, h('span', { class: 'offers ' + c.marketing, text: OFFERS[c.marketing] || c.marketing }))));
+    });
+    if (!rows.length) add(body, h('tr', null, h('td', { colspan: '8', class: 'muted', text: S.custLoaded ? 'No customers match.' : 'Loading...' })));
+    var yes = S.customers.filter(function (c) { return c.marketing === 'yes'; }).length;
+    $('cust-count').textContent = rows.length + ' of ' + S.customers.length + ' customers, ' + yes + ' said yes to offers';
+  }
+
+  function openCustomer(id) {
+    return api('GET', '/api/admin/customers/' + encodeURIComponent(id)).then(function (d) {
+      showCustomer(d);
+      $('backdrop').hidden = false;
+      var dr = $('drawer');
+      if (dr.hidden) dr.hidden = false;
+      dr.focus();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+  function showCustomer(d) {
+    S.open = null;
+    S.openCust = d.customer; S.custOrders = d.orders || []; S.custEvents = d.events || [];
+    S.names = Object.assign({}, S.names, d.names || {});
+    var i = S.customers.findIndex(function (c) { return c.id === d.customer.id; });
+    if (i !== -1) S.customers[i] = d.customer;
+    renderCustomerDrawer();
+    if (S.view === 'customers') renderCustomers();
+  }
+  function custEventLine(e) {
+    var who = actor(e.actor), d = e.detail || {};
+    if (e.kind === 'note') return [who + ' added a note', h('div', { class: 'quote', text: d.text || '' })];
+    if (e.kind === 'import') return [who + ' imported this customer' + (d.batch ? ' (' + d.batch + ', row ' + d.row + ')' : ''), d.notes ? h('div', { class: 'quote', text: d.notes }) : null];
+    if (e.kind === 'marketing') return [who + ' set offers to ' + (OFFERS[d.to] || d.to) + (d.order ? ' with order ' + d.order : ''), d.source ? h('div', { class: 'quote', text: d.source }) : null];
+    if (e.kind === 'edit') {
+      return [who + ' changed ' + Object.keys(d).map(function (k) { return EDIT_FIELD[k] || k; }).join(', '),
+        h('div', { class: 'quote', text: Object.keys(d).map(function (k) { return (EDIT_FIELD[k] || k) + ': ' + (d[k].from || 'blank') + ' to ' + (d[k].to || 'blank'); }).join('\n') })];
+    }
+    return [who + ' ' + e.kind];
+  }
+
+  function renderCustomerDrawer() {
+    var c = S.openCust, dr = $('drawer');
+    if (!c) return;
+    clear(dr);
+    add(dr, h('div', { class: 'dhead' },
+      h('div', null, h('h2', { class: 'person', text: c.name }), h('div', { class: 'sub', text: 'First contact ' + day(c.first_contact_at) + ' on ' + (CH[c.first_channel] || c.first_channel) + '. Last contact ' + day(c.last_contact_at) + '.' })),
+      offersPill(c.marketing),
+      h('button', { type: 'button', class: 'btn ghost close', 'aria-label': 'Close', text: 'Close', onclick: closeDrawer })));
+    var body = h('div', { class: 'dbody' });
+    add(dr, body);
+
+    // contact
+    var kv = h('dl', { class: 'kv' });
+    function row(k, v) { if (v == null || v === '') return; add(kv, [h('dt', { text: k }), h('dd', null, v)]); }
+    row('Mobile', h('a', { href: 'https://wa.me/' + c.phone, target: '_blank', rel: 'noopener', text: '+' + c.phone + ' (WhatsApp)' }));
+    row('Email', c.email ? h('a', { href: 'mailto:' + c.email, text: c.email }) : null);
+    row('Address', [c.address, [c.city, c.postal_code].filter(Boolean).join(' '), c.country].filter(Boolean).join('\n'));
+    row('Orders', c.orders + ' in total, ' + c.delivered + ' delivered' + (c.open_orders ? ', ' + c.open_orders + ' open' : ''));
+    row('Value', custValue(c));
+    var acts = h('div', { class: 'actions' });
+    if (c.delivered > 0) {
+      add(acts, h('a', { class: 'btn small', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + c.phone + '?text=' + encodeURIComponent('Hi ' + first(c.name) +
+        ', this is Saffron of Kashmir. How did you find the saffron from your last order? A line back here helps us a lot.'), text: 'Ask for feedback' }));
+    }
+    add(body, h('div', { class: 'box' }, h('h3', { text: 'Contact' }), kv, acts.firstChild ? acts : null));
+
+    // offers permission
+    var status = c.marketing === 'yes' ? 'Said yes on ' + day(c.marketing_at) + '.' : c.marketing === 'no' ? 'Said no on ' + day(c.marketing_at) + '.' : 'Not asked yet. Offers go only to people who said yes.';
+    var msel = h('select', { 'aria-label': 'Offers answer' }, h('option', { value: '', text: 'Change to...' }), h('option', { value: 'yes', text: 'They said yes' }), h('option', { value: 'no', text: 'They said no' }));
+    var mnote = h('input', { type: 'text', maxlength: '200', placeholder: 'Where and when, for example WhatsApp, 12 Dec', 'aria-label': 'Where they said it' });
+    add(body, h('div', { class: 'box' }, h('h3', { text: 'News and offers' }),
+      h('p', { text: status }), c.marketing_source ? h('p', { class: 'muted', text: 'Recorded from: ' + c.marketing_source }) : null,
+      h('div', { class: 'grid2' }, h('label', { class: 'field' }, 'Answer', msel), h('label', { class: 'field' }, 'Where they said it', mnote)),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: 'Save answer', onclick: function () {
+        mnote.classList.remove('bad'); msel.classList.remove('bad');
+        if (!msel.value) { msel.classList.add('bad'); return; }
+        if (!mnote.value.trim()) { mnote.classList.add('bad'); toast('Say where and when they told you.', true); return; }
+        patchCustomer(c, { marketing: msel.value, marketing_note: mnote.value.trim() });
+      } })),
+      h('p', { class: 'muted', text: 'Set yes only when the customer asked for news and offers. A no stays a no until they say otherwise.' })));
+
+    // details
+    var inputs = {};
+    var grid = h('div', { class: 'grid2' });
+    [['name', 'Name', 100], ['email', 'Email', 254], ['country', 'Country (two letters)', 2], ['city', 'City', 80], ['postal_code', 'Postal code', 12], ['address', 'Address', 500]].forEach(function (f) {
+      var el = f[0] === 'address' ? h('textarea', { rows: '2', maxlength: String(f[2]) }) : h('input', { type: f[0] === 'email' ? 'email' : 'text', maxlength: String(f[2]), list: f[0] === 'country' ? 'country-codes' : null });
+      el.value = c[f[0]] || '';
+      inputs[f[0]] = el;
+      add(grid, h('label', { class: 'field' + (f[0] === 'address' ? ' wide' : '') }, f[1], el));
+    });
+    add(body, h('div', { class: 'box' }, h('h3', { text: 'Details' }), grid,
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: 'Save details', onclick: function () {
+        var b = {};
+        Object.keys(inputs).forEach(function (k) { inputs[k].classList.remove('bad'); b[k] = k === 'country' ? inputs[k].value.trim().toUpperCase() : inputs[k].value.trim(); });
+        patchCustomer(c, b, inputs);
+      } })),
+      h('p', { class: 'muted', text: 'A name or email you change here is kept, even if the customer types something else on a later order.' })));
+
+    // orders
+    var list = h('div', { class: 'olist' });
+    S.custOrders.forEach(function (o) {
+      add(list, h('button', { type: 'button', class: 'orow', onclick: function () { openOrder(o.id); } },
+        h('span', { class: 'mono', text: o.id }), h('span', { text: day(o.created_at) }), h('span', { class: 'wrap', text: item(o) }),
+        h('span', { text: total(o) }), h('span', { class: 'pill', stage: o.status, text: STAGE[o.status] || o.status })));
+    });
+    if (!S.custOrders.length) add(list, h('p', { class: 'muted', text: 'No orders yet.' }));
+    add(body, h('div', { class: 'box' }, h('h3', { text: 'Orders' }), list));
+
+    // timeline
+    var tl = h('ol', { class: 'timeline' });
+    S.custEvents.slice().reverse().forEach(function (e) {
+      add(tl, h('li', null, h('span', { class: 'dot ' + e.kind }), h('div', null, h('div', null, custEventLine(e)), h('div', { class: 'when', text: when(e.at) }))));
+    });
+    add(tl, h('li', null, h('span', { class: 'dot' }), h('div', null, h('div', { text: 'First contact on ' + (CH[c.first_channel] || c.first_channel) }), h('div', { class: 'when', text: when(c.first_contact_at) }))));
+    var note = h('textarea', { rows: '2', maxlength: '1000', placeholder: 'Add a note about this customer', 'aria-label': 'Note' });
+    add(body, h('div', { class: 'box' }, h('h3', { text: 'Timeline' }),
+      h('div', { class: 'actions' }, note, h('button', { type: 'button', class: 'btn small', text: 'Add note', onclick: function () {
+        var t = note.value.trim();
+        if (!t) { note.classList.add('bad'); return; }
+        api('POST', '/api/admin/customers/' + c.id + '/notes', { text: t }).then(function (d) { showCustomer(d); toast('Note added'); })
+          .catch(function (e) { toast(e.message, true); });
+      } })), tl));
+  }
+  function patchCustomer(c, body, inputs) {
+    body.version = c.version;
+    api('PATCH', '/api/admin/customers/' + c.id, body).then(function (d) {
+      var changed = d.customer.version !== c.version;
+      showCustomer(d);
+      toast(changed ? 'Saved' : 'Nothing to change');
+    }).catch(function (e) {
+      var d = e.data || {};
+      (d.fields || []).forEach(function (k) { if (inputs && inputs[k]) inputs[k].classList.add('bad'); });
+      toast(e.message, true);
+      if (e.status === 409) openCustomer(c.id);
+    });
+  }
+
+  /* ---------- new order taken by the team ---------- */
+  function formEl(f, k) { return f.elements.namedItem(k); }
+  $('new-order').addEventListener('click', function () {
+    var f = $('new-form');
+    f.reset();
+    var sel = formEl(f, 'product');
+    clear(sel);
+    add(sel, h('option', { value: '', text: 'Choose' }));
+    Object.keys(S.products).forEach(function (k) { add(sel, h('option', { value: k, text: S.products[k] })); });
+    Array.prototype.forEach.call(f.elements, function (el) { el.classList.remove('bad'); });
+    $('new-error').hidden = true;
+    $('new-dialog').showModal();
+    formEl(f, 'name').focus();
+  });
+  $('new-cancel').addEventListener('click', function () { $('new-dialog').close(); });
+  $('new-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, body = {};
+    ['name', 'phone', 'country', 'email', 'product', 'quantity', 'channel', 'stage', 'order_date', 'first_contact_date', 'city',
+      'postal_code', 'address', 'unit_price', 'currency', 'marketing', 'notes'].forEach(function (k) {
+      var el = formEl(f, k);
+      el.classList.remove('bad');
+      var v = el.value.trim();
+      if (v) body[k] = k === 'country' ? v.toUpperCase() : v;
+    });
+    var btn = f.querySelector('button[type=submit]');
+    btn.disabled = true;
+    api('POST', '/api/admin/orders', body).then(function (d) {
+      $('new-dialog').close();
+      S.custLoaded = false;
+      if (d.order) { replaceOrder(d.order); render(); toast(d.order.id + ' added'); openOrder(d.order.id); }
+    }).catch(function (err) {
+      var d = err.data || {};
+      (d.fields || []).forEach(function (k) { var el = formEl(f, k === 'first_contact' ? 'first_contact_date' : k); if (el) el.classList.add('bad'); });
+      var m = $('new-error');
+      m.textContent = d.problems ? d.problems.map(function (p) { return p[1] + '.'; }).join(' ') : err.message;
+      m.hidden = false;
+    }).then(function () { btn.disabled = false; });
+  });
+
+  /* ---------- import (Owner) ---------- */
+  var IMPORT_COLS = ['name', 'phone', 'country', 'email', 'city', 'address', 'postal_code', 'channel', 'first_contact_date', 'marketing',
+    'product', 'quantity', 'stage', 'order_date', 'unit_price', 'currency', 'notes'];
+  var ALIAS = { mobile: 'phone', whatsapp: 'phone', phone_number: 'phone', mobile_number: 'phone', full_name: 'name', customer: 'name',
+    postcode: 'postal_code', pin: 'postal_code', pin_code: 'postal_code', zip: 'postal_code', zip_code: 'postal_code',
+    first_contact: 'first_contact_date', offers: 'marketing', date: 'order_date', qty: 'quantity', price: 'unit_price', note: 'notes', status: 'stage' };
+  var IMPORT_MAX = 2000, CHUNK = 50;
+  var IMP = { rows: [], report: null };
+
+  function guide() {
+    var g = $('import-guide');
+    clear(g);
+    [['name, phone, country', 'Needed on every row. Phone with its country code, such as +971 50 123 4567; a local number is read using the country. Country as two letters: AE, IN, SA, QA, OM, KW, BH.'],
+      ['email, city, address, postal_code', 'Optional.'],
+      ['channel', 'Where they reached you: whatsapp (if blank), phone, instagram or other.'],
+      ['first_contact_date', 'The day they first messaged, as YYYY-MM-DD. Blank uses the order date, or today.'],
+      ['marketing', 'yes only if they asked for news and offers, no if they said no, blank if never asked.'],
+      ['product', 'Blank for a contact with no order. Otherwise one of: ' + Object.keys(S.products).join(', ') + '.'],
+      ['quantity', 'A whole number. Blank is 1.'],
+      ['stage', 'new (still to reply), contacted (waiting for their details), confirmed, delivered (done and paid) or cancelled. Blank is new.'],
+      ['order_date', 'As YYYY-MM-DD. Blank is today.'],
+      ['unit_price, currency', 'Only if you charged something other than the price list. Currency AED or INR.'],
+      ['notes', 'Anything the team should know. Goes on the customer timeline.']].forEach(function (r) {
+      add(g, [h('dt', { class: 'mono', text: r[0] }), h('dd', { text: r[1] })]);
+    });
+  }
+  $('import-open').addEventListener('click', function () {
+    guide();
+    IMP = { rows: [], report: null };
+    $('import-file').value = '';
+    clear($('import-result'));
+    $('import-go').hidden = true;
+    $('import-dialog').showModal();
+  });
+  $('import-close').addEventListener('click', function () { $('import-dialog').close(); });
+  $('import-template').addEventListener('click', function (e) {
+    e.preventDefault();
+    var url = URL.createObjectURL(new Blob(['﻿' + IMPORT_COLS.join(',') + '\r\n'], { type: 'text/csv' }));
+    var a = h('a', { href: url, download: 'saffron-import-template.csv' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  });
+
+  // CSV as Excel and Google Sheets write it: quoted fields, doubled quotes,
+  // line breaks inside quotes. The delimiter is whichever of comma,
+  // semicolon or tab the header line uses most, because Excel in some
+  // regions saves with semicolons.
+  function parseCsv(textIn) {
+    var t = String(textIn).replace(/^﻿/, '');
+    var head = t.split(/\r?\n/)[0] || '';
+    var d = [',', ';', '\t'].sort(function (a, b) { return head.split(b).length - head.split(a).length; })[0];
+    var rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (q) {
+        if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === d) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && t[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  function readRows(textIn) {
+    var all = parseCsv(textIn);
+    if (!all.length) return { error: 'The file is empty.' };
+    var cols = all[0].map(function (c) { var k = c.trim().toLowerCase().replace(/[\s-]+/g, '_'); return ALIAS[k] || k; });
+    var missing = ['name', 'phone', 'country'].filter(function (k) { return cols.indexOf(k) === -1; });
+    if (missing.length) return { error: 'The first row needs the column names. Missing: ' + missing.join(', ') + '. Start from the template.' };
+    var ignored = cols.filter(function (k) { return k && IMPORT_COLS.indexOf(k) === -1; });
+    var rows = [];
+    for (var r = 1; r < all.length; r++) {
+      var o = { _row: r + 1 }, any = false;
+      cols.forEach(function (k, i) { if (IMPORT_COLS.indexOf(k) === -1) return; var v = (all[r][i] || '').trim(); if (v) { o[k] = v; any = true; } });
+      if (any) rows.push(o);
+    }
+    if (!rows.length) return { error: 'No rows under the column names.' };
+    if (rows.length > IMPORT_MAX) return { error: 'The file has ' + rows.length + ' rows. Import at most ' + IMPORT_MAX + ' at a time; split it into smaller files.' };
+    return { rows: rows, ignored: ignored };
+  }
+  function runChunks(rows, dry, batch, progress) {
+    var sum = { rows: 0, customers_new: 0, customers_merged: 0, orders_new: 0, orders_already: 0, problems: 0 }, report = [];
+    var parts = [];
+    for (var i = 0; i < rows.length; i += CHUNK) parts.push(rows.slice(i, i + CHUNK));
+    var p = Promise.resolve();
+    parts.forEach(function (part, n) {
+      p = p.then(function () {
+        progress(n * CHUNK, rows.length);
+        return api('POST', '/api/admin/import', { rows: part, dry_run: dry, batch: batch }).then(function (d) {
+          Object.keys(sum).forEach(function (k) { sum[k] += (d.summary && d.summary[k]) || 0; });
+          report = report.concat(d.rows || []);
+        });
+      });
+    });
+    return p.then(function () { return { summary: sum, rows: report }; });
+  }
+  function showReport(res, dry, ignored) {
+    var box = $('import-result'), s = res.summary;
+    clear(box);
+    var ok = s.rows - s.problems;
+    add(box, h('div', { class: 'msg' + (s.problems ? ' warn' : '') },
+      h('strong', { text: dry ? 'Checked ' + s.rows + ' rows. Nothing is saved yet.' : 'Imported ' + ok + ' rows.' }),
+      h('ul', null,
+        h('li', { text: s.customers_new + ' new customers, ' + s.customers_merged + ' added to customers already in the list' }),
+        h('li', { text: s.orders_new + ' new orders' + (s.orders_already ? ', ' + s.orders_already + ' already imported and kept once' : '') }),
+        s.problems ? h('li', { text: s.problems + ' rows have a problem and ' + (dry ? 'will be' : 'were') + ' left out. Fix them in the file and import it again.' }) : null,
+        ignored && ignored.length ? h('li', { text: 'Columns not used: ' + ignored.join(', ') }) : null)));
+    var bad = res.rows.filter(function (r) { return r.problems && r.problems.length; });
+    if (bad.length) {
+      var tb = h('tbody');
+      bad.slice(0, 200).forEach(function (r) {
+        r.problems.forEach(function (p) { add(tb, h('tr', null, h('td', { text: String(r.row) }), h('td', { text: r.name || '' }), h('td', { class: 'mono', text: p.column }), h('td', { text: p.message }))); });
+      });
+      add(box, h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Row' }), h('th', { text: 'Name' }), h('th', { text: 'Column' }), h('th', { text: 'Problem' }))), tb)));
+    }
+    return ok;
+  }
+  $('import-file').addEventListener('change', function () {
+    var file = this.files && this.files[0], box = $('import-result'), go = $('import-go');
+    go.hidden = true;
+    clear(box);
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { add(box, h('p', { class: 'msg err', text: 'That file is over 2 MB. Split it into smaller files.' })); return; }
+    file.text().then(function (txt) {
+      var r = readRows(txt);
+      if (r.error) { add(box, h('p', { class: 'msg err', text: r.error })); return; }
+      IMP.rows = r.rows; IMP.ignored = r.ignored;
+      // The batch label on each customer's timeline: the file and the day.
+      IMP.batch = file.name.replace(/[^\w .-]/g, '').slice(0, 26) + ' ' + new Date().toISOString().slice(0, 10);
+      var prog = h('p', { class: 'muted', text: 'Checking...' });
+      add(box, prog);
+      return runChunks(r.rows, true, '', function (done, all) { prog.textContent = 'Checking ' + Math.min(done + CHUNK, all) + ' of ' + all + '...'; }).then(function (res) {
+        IMP.report = res;
+        var ok = showReport(res, true, r.ignored);
+        if (ok > 0) { go.textContent = 'Import ' + ok + ' rows'; go.hidden = false; }
+      });
+    }).catch(function (e) { clear(box); add(box, h('p', { class: 'msg err', text: e.message })); });
+  });
+  $('import-go').addEventListener('click', function () {
+    var go = this, box = $('import-result');
+    if (!IMP.report) return;
+    var okRows = {};
+    IMP.report.rows.forEach(function (r) { if (!r.problems || !r.problems.length) okRows[r.row] = true; });
+    var rows = IMP.rows.filter(function (r) { return okRows[r._row]; });
+    go.hidden = true;
+    clear(box);
+    var prog = h('p', { class: 'muted', text: 'Importing...' });
+    add(box, prog);
+    runChunks(rows, false, IMP.batch, function (done, all) { prog.textContent = 'Importing ' + Math.min(done + CHUNK, all) + ' of ' + all + '...'; }).then(function (res) {
+      showReport(res, false, IMP.ignored);
+      IMP.report = null;
+      // Choosing the same file again must check it again.
+      $('import-file').value = '';
+      toast('Import finished');
+      S.custLoaded = false;
+      loadCustomers(); load(false);
+    }).catch(function (e) {
+      clear(box);
+      add(box, h('p', { class: 'msg err', text: 'The import stopped: ' + e.message + ' Rows sent before this were saved. Import the same file again: customers already there are updated and orders already imported are kept once.' }));
+    });
+  });
+
+  /* ---------- analytics (Owner) ---------- */
+  function loadAnalytics() {
+    var box = $('analytics');
+    if (!box.firstChild) add(box, h('p', { class: 'muted', text: 'Loading...' }));
+    return api('GET', '/api/admin/analytics').then(renderAnalytics).catch(function (e) { clear(box); add(box, h('p', { class: 'msg err', text: e.message })); });
+  }
+  function num(n, dec) { return n == null ? 'No data yet' : Number(n).toLocaleString('en', { maximumFractionDigits: dec || 0 }); }
+  function pct(a, b) { return b ? Math.round(100 * a / b) + '%' : 'No data yet'; }
+  function shortDay(iso) { try { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); } catch (e) { return iso; } }
+
+  function tile(label, value, note) {
+    return h('div', { class: 'stat' }, h('b', { text: String(value) }), h('span', { text: label }), note ? h('small', { text: note }) : null);
+  }
+  // Ranked bars on one baseline, one hue, values printed beside each bar.
+  function bars(title, rows, valueText, extraHead, extraCell, noteFn) {
+    var max = Math.max.apply(null, rows.map(function (r) { return r.orders; }).concat([1]));
+    var list = h('div', { class: 'hbars', role: 'list' });
+    rows.forEach(function (r) {
+      var bar = h('span', { class: 'bar' });
+      bar.style.setProperty('--w', (100 * r.orders / max).toFixed(1) + '%');
+      var note = noteFn ? noteFn(r) : '';
+      add(list, h('div', { class: 'hbar', role: 'listitem', title: r.key + ': ' + valueText(r) + (note ? ', ' + note : '') },
+        h('span', { class: 'label', text: r.key }), h('span', { class: 'track' }, bar), h('span', { class: 'val', text: valueText(r) }),
+        note ? h('span', { class: 'note', text: note }) : null));
+    });
+    if (!rows.length) add(list, h('p', { class: 'muted', text: 'No orders yet.' }));
+    var tb = h('tbody');
+    rows.forEach(function (r) {
+      add(tb, h('tr', null, h('td', { text: r.key }), h('td', { text: String(r.orders) }), h('td', { text: r.aed ? money(r.aed, 'AED') : '' }), h('td', { text: r.inr ? money(r.inr, 'INR') : '' }), extraCell ? h('td', { text: extraCell(r) }) : null));
+    });
+    return h('div', { class: 'box' }, h('h3', { text: title }), list,
+      h('details', { class: 'tview' }, h('summary', { text: 'Show as a table' }),
+        h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: title }), h('th', { text: 'Orders' }), h('th', { text: 'Value, AED' }), h('th', { text: 'Value, INR' }), extraHead ? h('th', { text: extraHead }) : null)), tb))));
+  }
+  function weekChart(weeks) {
+    var max = Math.max.apply(null, weeks.map(function (w) { return w.india + w.intl; }).concat([1]));
+    var plot = h('div', { class: 'wk-plot', role: 'img', 'aria-label': 'Orders per week for the last 12 weeks, India and international. The table below has the numbers.' });
+    weeks.forEach(function (w) {
+      var col = h('div', { class: 'wk', tabindex: '0', title: 'Week of ' + shortDay(w.week) + ': ' + w.intl + ' international, ' + w.india + ' India' });
+      var stack = h('div', { class: 'stack' });
+      stack.style.setProperty('--h', (100 * (w.india + w.intl) / max).toFixed(1) + '%');
+      if (w.india) { var a = h('span', { class: 'seg s2' }); a.style.setProperty('--n', String(w.india)); add(stack, a); }
+      if (w.intl) { var b = h('span', { class: 'seg s1' }); b.style.setProperty('--n', String(w.intl)); add(stack, b); }
+      add(col, [h('div', { class: 'area' }, stack), h('span', { class: 'x', text: shortDay(w.week) })]);
+      add(plot, col);
+    });
+    var tb = h('tbody');
+    weeks.forEach(function (w) { add(tb, h('tr', null, h('td', { text: shortDay(w.week) }), h('td', { text: String(w.intl) }), h('td', { text: String(w.india) }), h('td', { text: String(w.intl + w.india) }))); });
+    return h('div', { class: 'box' }, h('h3', { text: 'Orders per week' }),
+      h('div', { class: 'legend' }, h('span', { class: 'key s1' }), 'International store', h('span', { class: 'key s2' }), 'India store'),
+      h('div', { class: 'wk-wrap' }, h('div', { class: 'y' }, h('span', { text: String(max) }), h('span', { text: '0' })), plot),
+      h('details', { class: 'tview' }, h('summary', { text: 'Show as a table' }),
+        h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Week of' }), h('th', { text: 'International' }), h('th', { text: 'India' }), h('th', { text: 'Total' }))), tb))));
+  }
+  function renderAnalytics(d) {
+    var box = $('analytics'), t = d.totals;
+    clear(box);
+    add(box, h('p', { class: 'muted', text: 'Orders since ' + day(d.since) + ', test orders left out. Values leave out cancelled and returned orders and are before delivery charges.' }));
+    add(box, h('section', { class: 'stats' },
+      tile('Orders', num(t.orders), t.repeat_orders + ' from customers who ordered before'),
+      tile('Value, international', money(t.value_aed, 'AED')),
+      tile('Value, India', money(t.value_inr, 'INR')),
+      tile('Customers', num(t.customers), t.marketing_yes + ' said yes to offers'),
+      tile('Visits before ordering', num(d.visits_before_order, 1), 'median, website orders'),
+      tile('Days from first visit', num(d.days_first_visit_to_order, 1), 'median, to the order'),
+      tile('Hours to first reply', num(d.hours_to_contact, 1), d.contact_within_24h == null ? 'median' : Math.round(100 * d.contact_within_24h) + '% answered within 24 hours')));
+    add(box, h('p', { class: 'muted', text: t.web_with_history + ' of ' + t.web_orders + ' website orders came with a visit history. The rest came from browsers that block it, visitors who declined cookies, or before 16 Dec 2026, so the visit figures describe those ' + t.web_with_history + ' only.' }));
+    add(box, weekChart(d.weeks || []));
+    var grid = h('div', { class: 'agrid' });
+    var vt = function (r) { return r.orders + (r.orders === 1 ? ' order' : ' orders'); };
+    add(grid, bars('Where orders came from', d.sources || [], vt));
+    add(grid, bars('Country', d.countries || [], vt));
+    add(grid, bars('Product', d.products || [], vt, 'Buyers who opened its page first', function (r) { return String(r.viewed_by_buyers); },
+      function (r) { return r.viewed_by_buyers ? r.viewed_by_buyers + (r.viewed_by_buyers === 1 ? ' buyer' : ' buyers') + ' opened its page before ordering' : ''; }));
+    var stages = Object.keys(STAGE).map(function (k) { return { key: STAGE[k], orders: (d.funnel || {})[k] || 0 }; });
+    add(grid, bars('Where orders are now', stages, vt));
+    add(box, grid);
+    var tb = h('tbody');
+    ['high', 'medium', 'low'].forEach(function (k) {
+      var l = (d.trust || {})[k] || { orders: 0, cancelled: 0 };
+      add(tb, h('tr', null, h('td', null, h('span', { class: 'trust ' + k, text: TRUST[k] })), h('td', { text: String(l.orders) }), h('td', { text: String(l.cancelled) }), h('td', { text: pct(l.cancelled, l.orders) })));
+    });
+    add(box, h('div', { class: 'box' }, h('h3', { text: 'Trust check against what happened' }),
+      h('p', { class: 'muted', text: 'If low orders are not cancelled more often than high ones, the rules need changing. Look again once there are 50 or more orders.' }),
+      h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Trust' }), h('th', { text: 'Orders' }), h('th', { text: 'Cancelled or returned' }), h('th', { text: 'Rate' }))), tb))));
+    add(box, h('div', { class: 'box' }, h('h3', { text: 'Every visitor, not only buyers' }),
+      h('p', { text: 'This tab counts orders and the people who placed them. Visits, page views, returning visitors and search terms for the whole site are already counted by these, so they are not copied here:' }),
+      h('div', { class: 'actions' },
+        h('a', { class: 'btn small', href: 'https://analytics.google.com/', target: '_blank', rel: 'noopener', text: 'Google Analytics' }),
+        h('a', { class: 'btn small', href: 'https://dash.cloudflare.com/?to=/:account/web-analytics', target: '_blank', rel: 'noopener', text: 'Cloudflare Web Analytics' }),
+        h('a', { class: 'btn small', href: 'https://search.google.com/search-console', target: '_blank', rel: 'noopener', text: 'Search Console' }))));
   }
 
   /* ---------- team ---------- */
@@ -632,8 +1163,15 @@
     $('view-board').hidden = v !== 'board';
     $('view-list').hidden = v !== 'list';
     $('view-team').hidden = v !== 'team';
-    $('stats').hidden = v === 'team';
-    if (v === 'team') loadTeam(); else render();
+    $('view-customers').hidden = v !== 'customers';
+    $('view-analytics').hidden = v !== 'analytics';
+    $('stats').hidden = v !== 'board' && v !== 'list';
+    $('search').hidden = v === 'team' || v === 'analytics';
+    $('search').placeholder = v === 'customers' ? 'Search name, phone, email or city' : 'Search order ID, name, phone or city';
+    if (v === 'team') loadTeam();
+    else if (v === 'analytics') loadAnalytics();
+    else if (v === 'customers') { renderCustomers(); loadCustomers(); }
+    else render();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.addEventListener('click', function () { setView(b.getAttribute('data-view')); });
@@ -641,7 +1179,14 @@
   $('search').addEventListener('input', function () { S.q = this.value.trim(); render(); });
   $('f-stage').addEventListener('change', renderList);
   $('f-pay').addEventListener('change', renderList);
-  $('refresh').addEventListener('click', function () { load(false).then(function (n) { if (n === 0) toast('Up to date'); }); });
+  $('f-mkt').addEventListener('change', renderCustomers);
+  $('f-cust').addEventListener('change', renderCustomers);
+  $('refresh').addEventListener('click', function () {
+    if (S.view === 'customers') { loadCustomers().then(function () { toast('Up to date'); }); return; }
+    if (S.view === 'analytics') { loadAnalytics(); return; }
+    if (S.view === 'team') { loadTeam(); return; }
+    load(false).then(function (n) { if (n === 0) toast('Up to date'); });
+  });
 
   start();
 })();
