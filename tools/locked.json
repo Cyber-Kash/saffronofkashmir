@@ -59,6 +59,11 @@
       "why": "These carry the crocin figure, the ISO category, the testing laboratory and its NABL accreditation number. They are claims about a measured result, not descriptions."
     },
     {
+      "match": "order",
+      "what": "the order form settings",
+      "why": "The Turnstile site key must match the widget in Cloudflare or every order is refused, and the retention period must match the privacy policy, which promises deletion after 3 years. The order form is run guide step P2-09."
+    },
+    {
       "match": "brand.fssaiNumber",
       "what": "the FSSAI registration number",
       "why": "It is printed in the footer of every page as an official registration. A wrong number is a regulatory problem, not a typo."

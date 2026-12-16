@@ -196,6 +196,13 @@
     return { get: function () { return attr; }, last: function () { return lastSrc; }, stampAll: stampAll };
   })();
 
+  // Read-only hooks for page scripts that load after this file. order.js
+  // (run guide P2-09) puts both refs on the order record, as WhatsApp does.
+  window.sokRef = {
+    first: function () { var a = SOK_ATTR.get(); return (a && a.ref) || ''; },
+    last: function () { return SOK_ATTR.last() || ''; }
+  };
+
   // WhatsApp conversion tracking. whatsapp_click stays as it was, because
   // existing reports read it. Run guide P2-08 adds the standard lead events:
   // GA4 generate_lead (method whatsapp) and Meta Lead. Meta's only fires where
@@ -258,6 +265,7 @@
       return p;
     };
   })();
+  window.sokGeo = GEO;   // order.js reports the country with its lead event
 
   // Currency switcher and WhatsApp routing.
   // One geo lookup serves both. Currency goes to sok_currency, country to
@@ -356,6 +364,10 @@
       });
       sel.value = code;
     }
+
+    // Re-run the conversion after a page script changes a data-price value,
+    // so the order form's estimate uses the same rules as every other price.
+    window.sokReprice = function () { if (sel) applyRate(sel.value); };
 
     function setAndSave(code) {
       applyRate(code);

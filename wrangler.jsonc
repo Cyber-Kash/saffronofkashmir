@@ -11,5 +11,24 @@
     "run_worker_first": ["/api/*"],
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash"
+  },
+  // Order store (run guide P2-09). Table definition: worker/schema.sql.
+  // Preview links use this same database, so test orders there are real rows.
+  "d1_databases": [
+    {
+      "binding": "ORDERS",
+      "database_name": "sok-orders",
+      "database_id": "458cb0ac-d7b8-4965-a20a-dacebfb1a9e1"
+    }
+  ],
+  // Public identifiers for the Access check on /api/admin/*, not secrets.
+  // TURNSTILE_SECRET is a Worker secret the owner sets in the dashboard.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "soft-morning-d8fb.cloudflareaccess.com",
+    "ACCESS_AUD": "3024350547c59da719d7087ff3d2be7483f6170fc0cd2e23e99c3527fadfc6fa"
+  },
+  // 03:17 UTC on the 1st of each month: delete orders past retention.
+  "triggers": {
+    "crons": ["17 3 1 * *"]
   }
 }

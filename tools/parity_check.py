@@ -62,6 +62,11 @@ def pages():
     for sub in ("products", "blog"):
         for p in sorted(glob.glob(os.path.join(REPO, sub, "*", "index.html"))):
             out.append(os.path.relpath(p, REPO).replace("\\", "/"))
+    # Single generated pages that live in their own folder. admin/ is NOT
+    # here: admin/orders/index.html is hand-written, like admin.html.
+    for single in ("order/index.html",):
+        if os.path.isfile(os.path.join(REPO, single)):
+            out.append(single)
     return out
 
 
