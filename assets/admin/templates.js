@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '316bb35ee378';
+  var BUILD_ID = 'ad91a99f0dd3';
 
   /* ---------- helpers ---------- */
 
@@ -453,6 +453,13 @@
   function harvestReportLine(data) {
     var y = data.brand && data.brand.harvestYear;
     if (!y) return '';
+    // productPage.labPending: the harvest is with the lab and there is no
+    // report to send yet. Say so rather than offer a report that does not
+    // exist. Set it to false when the results come back.
+    if (data.productPage && data.productPage.labPending) {
+      return '        <p class="harvest-report">The ' + esc(y) +
+        ' harvest is being lab tested. We will publish the results here when they come back.</p>\n';
+    }
     return '        <p class="harvest-report">The ' + esc(y) +
       ' harvest lab report is available on request.</p>\n';
   }
@@ -1212,7 +1219,7 @@
     if (b.harvestYear) out.push({ q: 'Which harvest is in the tin?',
       a: 'The ' + b.harvestYear + ' harvest, grown, harvested and packed in Pampore.' });
     out.push({ q: 'Can I see the lab report before I order?',
-      a: 'Yes. Ask us on WhatsApp and we will send the lab report for the current harvest.' });
+      a: (pp.labPending && pp.labFaq) ? pp.labFaq : 'Yes. Ask us on WhatsApp and we will send the lab report for the current harvest.' });
     // Day counts live in data, where tools/check_figures.py can see them.
     if (pp.deliveryShort) out.push({ q: 'How long does delivery take?', a: pp.deliveryShort });
     if (storageText(p)) out.push({ q: 'How should I store it?', a: storageText(p) });
