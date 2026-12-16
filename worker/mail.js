@@ -6,9 +6,10 @@
    slows the order itself, which runs in ctx.waitUntil after the reply.
 
    ZEPTOMAIL_HOST (wrangler.jsonc vars) is the API host for the data centre
-   the ZeptoMail account was created in. Only ZeptoMail's own hosts are
-   accepted, so a mistyped or hostile value can never send order details
-   anywhere else.
+   the account was created in. ZeptoMail became Zoho CPaaS in 2026 and its
+   dashboard now gives cpaas.zoho.<dc>; the older api.zeptomail.<dc> hosts
+   are still accepted. Nothing else is, so a mistyped or hostile value can
+   never send order details anywhere else.
 
    What goes in the email is kept small on purpose: an email sits in
    mailboxes for as long as people keep it, past the order's retention and
@@ -17,7 +18,7 @@
    console for the rest. No phone number, email address, street address or
    IP address. */
 
-const HOSTS = /^api\.zeptomail\.(com|eu|in|com\.au|jp|com\.cn)$/;
+const HOSTS = /^(api\.zeptomail|cpaas\.zoho)\.(com|eu|in|com\.au|jp|com\.cn|ca|sa)$/;
 const FROM = { address: 'orders@saffronofkashmir.com', name: 'Saffron of Kashmir orders' };
 const CONSOLE = 'https://saffronofkashmir.com/admin/orders/';
 const TIMEOUT_MS = 8000;
@@ -27,7 +28,7 @@ export function mailReady(env) {
 }
 
 function mailHost(env) {
-  return String((env && env.ZEPTOMAIL_HOST) || 'api.zeptomail.com').trim().toLowerCase();
+  return String((env && env.ZEPTOMAIL_HOST) || 'cpaas.zoho.com').trim().toLowerCase();
 }
 
 export function esc(s) {
