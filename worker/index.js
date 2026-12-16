@@ -6,26 +6,25 @@
    binding without this code running at all; the final ASSETS.fetch is a
    safety net, not the normal path.
 
-   /api/geo  The visitor's country as Cloudflare sees it, for currency,
-             WhatsApp routing and the consent banner. It replaces the
-             third-party lookup at ipapi.co, so the visitor's IP address is no
-             longer sent to anyone but the host. Run guide step P2-07. */
+   /api/geo                 The visitor's country as Cloudflare sees it, for
+                            currency, WhatsApp routing and the consent banner.
+                            Run guide step P2-07.
+   /api/order               The order form. Run guide step P2-09.
+   /api/admin/orders[/<id>] The team's order list and status changes, behind
+                            Cloudflare Access and checked again here.
 
-const JSON_HEADERS = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'private, no-store',
-  'X-Content-Type-Options': 'nosniff'
-};
+   scheduled()              Monthly cron in wrangler.jsonc: deletes orders past
+                            the retention period in the privacy policy. */
 
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: JSON_HEADERS });
-}
+import { json, handleOrder, listOrders, setStatus, purgeOld } from './orders.js';
+import { verifyAccess } from './access.js';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const path = url.pathname;
 
-    if (url.pathname === '/api/geo') {
+    if (path === '/api/geo') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return json({ error: 'method not allowed' }, 405);
       }
@@ -35,10 +34,25 @@ export default {
       return json({ country: country === 'XX' ? null : country });
     }
 
-    if (url.pathname.startsWith('/api/')) {
+    if (path === '/api/order') return handleOrder(request, env);
+
+    if (path === '/api/admin' || path.startsWith('/api/admin/')) {
+      const who = await verifyAccess(request, env);
+      if (!who.ok) return json({ error: 'forbidden' }, 403);
+      if (path === '/api/admin/orders') return listOrders(request, env);
+      const m = /^\/api\/admin\/orders\/([^/]+)$/.exec(path);
+      if (m) return setStatus(request, env, decodeURIComponent(m[1]));
+      return json({ error: 'not found' }, 404);
+    }
+
+    if (path.startsWith('/api/')) {
       return json({ error: 'not found' }, 404);
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(purgeOld(env));
   }
 };

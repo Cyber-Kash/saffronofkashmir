@@ -7,8 +7,10 @@ Read this fully before touching anything. These rules protect a **live business 
 ## What this project is
 
 - A **static website** served by **Cloudflare Workers static assets**. Domain: https://saffronofkashmir.com. It moved off GitHub Pages on 14 Dec 2026. Workers Builds deploys every push to `main`, and every other branch gets its own preview link, locked behind Cloudflare Access.
-- **The pages are static. Server code is allowed in one place only:** the Worker in `worker/`, which answers `/api/*` and nothing else (`run_worker_first` in `wrangler.jsonc`). It arrives in run guide step P2-07. Until then there is no server code at all.
-- **One database, for orders only:** Cloudflare D1, named `sok-orders`, arriving in run guide step P2-09. Order data lives there, never in this repo and never in client-side code.
+- **The pages are static. Server code is allowed in one place only:** the Worker in `worker/`, which answers `/api/*` and nothing else (`run_worker_first` in `wrangler.jsonc`). Routes: `/api/geo` (P2-07), `/api/order` and `/api/admin/orders` (P2-09), plus a monthly cron that deletes orders past retention. `worker/orders.js` imports `data/site-data.json` at deploy, so prices and products always come from the JSON, never from the browser.
+- **One database, for orders only:** Cloudflare D1, named `sok-orders`, binding `ORDERS` (run guide P2-09). The table definition is `worker/schema.sql`; it was applied once in the D1 console, so change the file and the live table together. Branch preview links use the same database, so a test order on a preview is a real row: delete it afterwards. Order data lives there, never in this repo and never in client-side code.
+- **Order form secrets and settings:** `TURNSTILE_SECRET` is a Worker secret set by the owner. Until it exists `/api/order` answers 503 and the form tells the customer to use WhatsApp. `data.order` (locked in `tools/locked.json`) holds the public Turnstile site key, the contact promise, the retention period and the country list; `data.order.enabled` decides whether product pages show the "Order now" button. `/order/` is generated either way, with `noindex`, and is kept out of the sitemap and `llms.txt`.
+- **The team's order list** is `/admin/orders/`, a hand-written page (like `admin.html`, not build output) with `assets/admin/orders.js`. Cloudflare Access covers `/admin/*` and `/api/admin/*`, and `worker/access.js` checks the Access token again on every `/api/admin/` call, against `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `wrangler.jsonc`. Order alerts by email are off: Cloudflare Email Sending needs MX records, and MX records are never changed on this project.
 - **Secrets never go in a file.** API keys and similar values are Worker secrets that the owner sets in the Cloudflare dashboard. Nothing in this repo may contain one.
 - **Hosting config lives in the repo root:** `wrangler.jsonc` (the Worker), `.assetsignore` (files never served), `_redirects` (every redirect) and `_headers` (security headers). Change them through a pull request like any other file.
 - All content lives in ONE file: `data/site-data.json` — the **single source of truth**.
@@ -84,6 +86,8 @@ that helper rather than filtering again.
 `/products` (the file) and `/products/` (the directory) coexist. The Worker
 serves the file, because `html_handling` is `auto-trailing-slash`, and
 `/products/` redirects to `/products`. NEVER create `products/index.html`.
+The same holds for `admin.html` and the `admin/` folder: NEVER create `admin/index.html`.
+`order/index.html` is a generated page in its own folder. The check scripts list it by name, so a new single-folder page must be added to `pages()` in `tools/check_jsonld.py` and `tools/parity_check.py` and to `generated_files()` in `tools/check_output.py`, or it goes unchecked.
 
 ---
 
@@ -591,6 +595,8 @@ All functions are pure (data → HTML string). No DOM, no fetch, no side effects
 | `renderPrivacyPolicy(data)` | thin delegate to `renderPolicyPage(data, 'privacy')` |
 | `renderSitemap(data, dateStr)` | sitemap.xml |
 | `renderLlms(data)` | llms.txt |
+| `renderOrderPage(data)` | `order/index.html`, the order form (P2-09). noindex, not in the sitemap |
+| `productActions(data, pv, pos)` | "Order now" plus the WhatsApp button on a product page, or WhatsApp alone while `data.order.enabled` is off or the product is not in stock |
 | `renderAll(data)` | Returns `{ filename: html, ... }` for all pages — both `build.js` and the admin publish loop iterate this |
 
 **Adding a new generated page:** add a `renderXxx(data)` function, add it to `renderAll`'s return object, add it to the public API `return { ... }` at the bottom. `build.js` picks it up automatically.
@@ -635,6 +641,8 @@ Current modules, in source order:
 8. **First-visit discount overlay** — 4 s delay OR first scroll trigger; `sessionStorage` key `sok_overlay_seen`; `localStorage` key `sok_overlay_done`; JSONP Mailchimp submit (endpoint `/post?` → `/post-json?` + `&c=sokMcCb`); ESC + backdrop dismiss. Phone-width viewports never open it
 9. **Print a single recipe** — opens its `details`, prints, restores
 10. **Consent banner** — for the EU, EEA, UK and Switzerland only. The country list lives once, in `CONSENT_REGIONS` in `templates.js`, written into every page as `window.sokConsent`. GA4 starts with Consent Mode v2 defaults (denied in those regions); the Meta Pixel is only a queue until this module grants consent, then it loads `fbevents.js` and sends PageView. Choice in `localStorage` key `sok_consent`. `?consent_test=EU` forces the banner
+
+`main.js` exposes three read-only hooks for page scripts that load after it: `window.sokRef` (first and last touch refs), `window.sokGeo` (the shared country promise) and `window.sokReprice` (re-run the currency conversion). `assets/js/order.js` uses them and loads on `/order/` only. Anything carrying `data-price` has its text rewritten by the conversion, so never put `data-price` on an element whose text is not a price (the order form's `<option>`s use `data-unit-price` for this reason).
 
 ### Country → currency mapping (in main.js)
 ```
@@ -699,6 +707,7 @@ The admin panel is a single-page app. `SECTIONS` maps section keys to render fun
 | Privacy Policy page | `templates.js`, `data/site-data.json`, `sitemap.xml` | Generated page at `/privacy-policy.html` |
 | Multi-currency switcher | `templates.js`, `main.js`, `style.css`, `admin.js`, `admin.html`, `data/site-data.json` | AED base; geo-detect via `/api/geo`; localStorage preference |
 | Consent banner (P2-07) | `worker/index.js`, `wrangler.jsonc`, `templates.js`, `main.js`, `style.css`, `data/site-data.json` (privacy policy) | EU, EEA, UK, CH only; Consent Mode v2; Pixel waits for consent |
+| Order form (P2-09) | `worker/orders.js`, `worker/access.js`, `worker/index.js`, `worker/schema.sql`, `wrangler.jsonc`, `templates.js`, `assets/js/order.js`, `main.js`, `style.css`, `admin/orders/index.html`, `assets/admin/orders.js`, `_headers`, `data/site-data.json` (order settings, privacy, terms, shipping) | D1 `sok-orders`; Turnstile; order ID SOK-YYMMDD-XXXX; team list behind Access; no email alerts |
 | Per-currency price markup | `templates.js`, `main.js`, `admin.js`, `data/site-data.json` | `markup` % per currency; admin-editable |
 
 ---

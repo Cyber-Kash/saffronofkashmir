@@ -1,0 +1,263 @@
+/* Saffron of Kashmir: the order form at /order/ (run guide P2-09).
+
+   Loaded on that page only, after main.js, whose hooks it uses:
+   window.sokRef (first and last touch refs), window.sokGeo (country) and
+   window.sokReprice (currency conversion). The Worker's POST /api/order
+   checks every field again and sets the price; nothing here is trusted. */
+(function () {
+  'use strict';
+
+  var form = document.getElementById('sok-order');
+  if (!form) return;
+  var done = document.getElementById('sok-order-done');
+  var alertBox = document.getElementById('of-alert');
+  var submit = form.querySelector('.of-submit');
+  var estimateWrap = form.querySelector('.of-estimate');
+  var estimate = document.getElementById('of-estimate');
+
+  function el(id) { return document.getElementById('of-' + id); }
+  function fieldBox(name) { return form.querySelector('[data-field="' + name + '"]'); }
+
+  function show(node, on) { if (node) node.hidden = !on; }
+
+  function setError(name, msg) {
+    var p = el(name + '-err');
+    var input = el(name);
+    if (p) { p.textContent = msg || ''; p.hidden = !msg; }
+    if (input) {
+      if (msg) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    }
+  }
+
+  function clearErrors() {
+    form.querySelectorAll('.of-error').forEach(function (p) { p.textContent = ''; p.hidden = true; });
+    form.querySelectorAll('[aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
+    showAlert('');
+  }
+
+  function showAlert(html) {
+    alertBox.innerHTML = html;
+    alertBox.hidden = !html;
+  }
+
+  function waLink(text) {
+    var a = form.parentNode.querySelector('.of-alt a');
+    return a ? '<a href="' + a.getAttribute('href') + '" target="_blank" rel="noopener" data-wa-pos="order-error">' + text + '</a>' : text;
+  }
+
+  // Preselect the product from ?product=<id>, as the product pages link it.
+  try {
+    var want = new URLSearchParams(location.search).get('product');
+    if (want && el('product').querySelector('option[value="' + want.replace(/[^a-z0-9-]/gi, '') + '"]')) {
+      el('product').value = want;
+    }
+  } catch (e) { /* old browser: the visitor picks it */ }
+
+  // Prefill the country main.js already worked out, when it is one we list.
+  try {
+    var c = localStorage.getItem('sok_country');
+    if (c && el('country').querySelector('option[value="' + c.replace(/[^A-Z]/g, '') + '"]')) el('country').value = c;
+  } catch (e) { /* private mode */ }
+
+  function radioValue(name) {
+    var r = form.querySelector('input[name="' + name + '"]:checked');
+    return r ? r.value : '';
+  }
+
+  function syncFields() {
+    var country = el('country').value;
+    var other = country === 'OTHER';
+    show(fieldBox('country_other'), other);
+    el('country_other').required = other;
+    var india = country === 'IN';
+    el('postal_code').required = india;
+    var pl = fieldBox('postal_code').querySelector('label');
+    pl.innerHTML = india ? 'PIN code' : 'PIN or postal code <span class="of-opt">(optional)</span>';
+    var byEmail = radioValue('contact_pref') === 'email';
+    el('email').required = byEmail;
+    var el2 = fieldBox('email').querySelector('label');
+    el2.innerHTML = byEmail ? 'Email' : 'Email <span class="of-opt">(optional)</span>';
+  }
+
+  function qty() {
+    var n = parseInt(el('quantity').value, 10);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function syncEstimate() {
+    var opt = el('product').selectedOptions && el('product').selectedOptions[0];
+    var q = qty();
+    var max = parseInt(el('quantity').max, 10) || 20;
+    if (!opt || !opt.value || q < 1 || q > max) { show(estimateWrap, false); return; }
+    var unit = parseFloat(opt.getAttribute('data-unit-price'));
+    var inr = parseFloat(opt.getAttribute('data-unit-inr'));
+    estimate.setAttribute('data-price', String(Math.round(unit * q * 1000) / 1000));
+    if (!isNaN(inr)) estimate.setAttribute('data-price-inr', String(inr * q));
+    else estimate.removeAttribute('data-price-inr');
+    estimate.textContent = 'AED ' + (Math.round(unit * q * 100) / 100);
+    if (window.sokReprice) window.sokReprice();
+    show(estimateWrap, true);
+  }
+
+  ['country'].forEach(function (n) { el(n).addEventListener('change', syncFields); });
+  form.querySelectorAll('input[name="contact_pref"]').forEach(function (r) { r.addEventListener('change', syncFields); });
+  el('product').addEventListener('change', syncEstimate);
+  el('quantity').addEventListener('input', syncEstimate);
+  var curr = document.getElementById('sok-curr');
+  if (curr) curr.addEventListener('change', function () { setTimeout(syncEstimate, 0); });
+  syncFields();
+  syncEstimate();
+
+  // Quick checks before sending, mirroring the Worker's. The Worker's answer
+  // is the one that counts; these only save a round trip.
+  function localErrors(v) {
+    var e = {};
+    if (!v.product) e.product = 'Choose a product.';
+    if (!(v.quantity >= 1 && v.quantity <= (parseInt(el('quantity').max, 10) || 20))) e.quantity = 'Choose a quantity from 1 to ' + (el('quantity').max || 20) + '.';
+    if (v.name.length < 2) e.name = 'Enter your full name.';
+    var ph = v.phone.replace(/[\s().-]/g, '').replace(/^00/, '+');
+    if (!/^\+[1-9][0-9]{7,14}$/.test(ph)) e.phone = 'Enter your mobile number with the country code, for example +971 50 123 4567.';
+    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) e.email = 'Enter a valid email address.';
+    if (!v.email && v.contact_pref === 'email') e.email = 'Enter your email address, or choose WhatsApp.';
+    if (!v.country) e.country = 'Choose the country to deliver to.';
+    if (v.country === 'OTHER' && v.country_other.length < 2) e.country_other = 'Enter the country to deliver to.';
+    if (v.city.length < 2) e.city = 'Enter your city.';
+    if (v.address.length < 5) e.address = 'Enter the full delivery address.';
+    if (v.country === 'IN' && !/^[1-9][0-9]{5}$/.test(v.postal_code)) e.postal_code = 'Enter the 6-digit PIN code.';
+    if (!v.consent) e.consent = 'Tick the box to agree to the privacy policy.';
+    return e;
+  }
+
+  function values() {
+    var tokenField = form.querySelector('[name="cf-turnstile-response"]');
+    return {
+      product: el('product').value,
+      quantity: qty(),
+      name: el('name').value.trim(),
+      phone: el('phone').value.trim(),
+      email: el('email').value.trim(),
+      country: el('country').value,
+      country_other: el('country_other').value.trim(),
+      city: el('city').value.trim(),
+      address: el('address').value.trim(),
+      postal_code: el('postal_code').value.trim(),
+      contact_pref: radioValue('contact_pref'),
+      notes: el('notes').value.trim(),
+      consent: el('consent').checked,
+      website: (form.querySelector('[name="website"]') || {}).value || '',
+      turnstile: tokenField ? tokenField.value : '',
+      ref_first: window.sokRef ? window.sokRef.first() : '',
+      ref_last: window.sokRef ? window.sokRef.last() : ''
+    };
+  }
+
+  function showErrors(errors) {
+    var first = null;
+    Object.keys(errors).forEach(function (k) {
+      setError(k, errors[k]);
+      if (!first) first = el(k) || (k === 'contact_pref' ? form.querySelector('input[name="contact_pref"]') : null);
+    });
+    showAlert('Please check the fields marked below.');
+    if (first && first.focus) first.focus();
+  }
+
+  function resetTurnstile() {
+    try { if (window.turnstile) window.turnstile.reset(); } catch (e) { /* widget not ready */ }
+  }
+
+  function fmt(amount, currency) {
+    var dec = currency === 'INR' ? 0 : 2;
+    var sym = currency === 'INR' ? '₹' : currency;
+    try {
+      return sym + ' ' + new Intl.NumberFormat('en', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(amount);
+    } catch (e) { return sym + ' ' + amount; }
+  }
+
+  function track(v, res) {
+    var payload = {
+      method: 'order_form',
+      product: v.product,
+      quantity: v.quantity,
+      currency: res.currency,
+      value: res.total
+    };
+    var send = function (country) {
+      payload.country = country || '';
+      if (typeof window.gtag === 'function') window.gtag('event', 'generate_lead', payload);
+      // Meta only where the Pixel is running, which in the consent regions
+      // means after Accept. No name, phone, email or address goes to either.
+      if (typeof window.fbq === 'function' && window.sokPixelOn && window.sokPixelOn()) {
+        window.fbq('track', 'Lead', { content_name: v.product, value: res.total, currency: res.currency });
+      }
+    };
+    if (window.sokGeo) window.sokGeo().then(send, function () { send(''); });
+    else send('');
+  }
+
+  function showDone(v, res) {
+    document.getElementById('of-done-id').textContent = res.id;
+    document.getElementById('of-done-total').textContent =
+      res.quantity + ' x ' + res.product + '. Estimate ' + fmt(res.total, res.currency) + ', plus delivery.';
+    var wa = document.getElementById('of-done-wa');
+    ['href', 'data-wa-in', 'data-wa-ae'].forEach(function (attr) {
+      var val = wa.getAttribute(attr);
+      if (val) wa.setAttribute(attr, val.split('ORDERID').join(encodeURIComponent(res.id)));
+    });
+    form.hidden = true;
+    var alt = form.parentNode.querySelector('.of-alt');
+    if (alt) alt.hidden = true;
+    done.hidden = false;
+    done.focus();
+    window.scrollTo({ top: done.getBoundingClientRect().top + window.scrollY - 90 });
+  }
+
+  var sending = false;
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (sending) return;
+    clearErrors();
+    var v = values();
+    var errs = localErrors(v);
+    if (Object.keys(errs).length) { showErrors(errs); return; }
+    if (!v.turnstile) {
+      showAlert('Please wait a moment for the security check under the form to finish, then send again.');
+      return;
+    }
+    sending = true;
+    submit.disabled = true;
+    submit.textContent = 'Sending...';
+    fetch('/api/order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(v)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (body) { return { status: r.status, body: body }; });
+    }).then(function (out) {
+      if (out.status === 201 && out.body && out.body.id) {
+        track(v, out.body);
+        showDone(v, out.body);
+        return;
+      }
+      resetTurnstile();
+      if (out.status === 400 && out.body && out.body.errors) { showErrors(out.body.errors); return; }
+      if (out.status === 403 && out.body && out.body.error === 'turnstile') {
+        showAlert('The security check did not pass. Please wait for it to refresh under the form and send again.');
+        return;
+      }
+      if (out.status === 503) {
+        showAlert('The order form is not taking orders yet. Please ' + waLink('order on WhatsApp') + '.');
+        return;
+      }
+      showAlert('Something went wrong and your order was not sent. Please try again, or ' + waLink('order on WhatsApp') + '.');
+    }).catch(function () {
+      resetTurnstile();
+      showAlert('Your order could not be sent. Check your connection and try again, or ' + waLink('order on WhatsApp') + '.');
+    }).then(function () {
+      sending = false;
+      submit.disabled = false;
+      submit.textContent = 'Send order';
+    });
+  });
+})();

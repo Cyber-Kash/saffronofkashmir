@@ -79,6 +79,11 @@ def generated_files():
             p = os.path.join(sub, slug, "index.html")
             if os.path.isfile(os.path.join(ROOT, p)):
                 out.append(p.replace("\\", "/"))
+    # Single generated pages in their own folder. admin/orders/index.html is
+    # hand-written, like admin.html, and is deliberately not listed.
+    for single in ("order/index.html",):
+        if os.path.isfile(os.path.join(ROOT, single)):
+            out.append(single)
     for extra in ("sitemap.xml", "llms.txt", "build-id.json"):
         if os.path.isfile(os.path.join(ROOT, extra)):
             out.append(extra)

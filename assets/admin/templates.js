@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '7956ccd0868d';
+  var BUILD_ID = 'a8c05a8867da';
 
   /* ---------- helpers ---------- */
 
@@ -422,6 +422,22 @@
       ' target="_blank" rel="noopener">' + label + '</a>';
   }
 
+  /* Order form (run guide P2-09). The button shows only once data.order is
+     switched on and only for a product in stock, so a page never offers a
+     form that cannot take the order. WhatsApp stays beside it as the second
+     way to order. */
+  function orderFormOn(data) {
+    var o = data.order;
+    return !!(o && o.enabled && o.turnstileSiteKey);
+  }
+  function orderFormHref(p) { return '/order/?product=' + encodeURIComponent(p.id); }
+  function productActions(data, pv, pos) {
+    var wa = orderBtn(data.brand, pv, pos);
+    if (!orderFormOn(data) || pv.status !== 'available') return wa;
+    return '<div class="pd-actions"><a class="btn btn-primary" href="' + esc(orderFormHref(pv)) + '"' +
+      ' data-order-product="' + esc(pv.id) + '">Order now</a> ' + wa + '</div>';
+  }
+
   /* Headline and terms must always appear together. Emitting the headline
      alone would promise a guarantee without stating what it covers, so this
      returns nothing unless both halves are present. */
@@ -589,7 +605,7 @@
       '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
       '  <title>' + esc(s.title) + '</title>\n' +
       '  <meta name="description" content="' + esc(s.description) + '">\n' +
-      '  <meta name="robots" content="index, follow">\n' +
+      '  <meta name="robots" content="' + esc(page.robots || 'index, follow') + '">\n' +
       '  <link rel="canonical" href="' + esc(url) + '">\n' +
       '  <link rel="alternate" hreflang="en" href="' + esc(url) + '">\n\n' +
       '  <meta property="og:type" content="' + esc(page.ogType || 'website') + '">\n' +
@@ -658,7 +674,9 @@
       '  </nav>\n</header>\n';
   }
 
-  function footer(data, page) {
+  // extraScripts: page-specific script tags, emitted after main.js so they
+  // run after it (both are deferred, and deferred scripts keep their order).
+  function footer(data, page, extraScripts) {
     const b = data.brand, f = data.footer;
     const year = COPYRIGHT_YEAR;
     return '<footer class="site-footer">\n' +
@@ -699,7 +717,7 @@
       '  ' + WA_SVG + '\n</a>\n' +
       '<button class="back-top" aria-label="Back to top">↑</button>\n\n' +
       renderOverlayHtml(data, page) +
-      '<script src="/assets/js/main.js" defer></script>\n</body>\n</html>\n';
+      '<script src="/assets/js/main.js" defer></script>\n' + (extraScripts || '') + '</body>\n</html>\n';
   }
 
   function breadcrumbs(label, parent) {
@@ -1201,7 +1219,7 @@
       '        <p class="pd-desc">' + esc(p.descBody || pv.pageDesc) + '</p>\n' +
       harvestReportLine(data) +
       '        ' + productPriceHtml(pv) + '\n' +
-      '        ' + orderBtn(b, pv, 'detail') + '\n' +
+      '        ' + productActions(data, pv, 'detail') + '\n' +
       specs +
       guaranteeBlock(data) +
       '        <p class="pd-links"><a href="' + pageUrl('products.html#identify') + '">How to spot real saffron</a> · <a href="' + pageUrl('recipes.html') + '">Saffron recipes</a></p>\n' +
@@ -1563,6 +1581,129 @@
       footer(data, 'blog-post');
   }
 
+  /* ---------- order/index.html (run guide P2-09) ---------- */
+
+  /* The order form. Pure markup: assets/js/order.js runs it and the Worker's
+     POST /api/order checks every field again and sets the price. noindex,
+     and left out of the sitemap and llms.txt, because a form is not content.
+     It is emitted whether or not data.order.enabled is on, so it can be tested
+     at /order/ before any product page links to it. */
+  function renderOrderPage(data) {
+    var b = data.brand, o = data.order || {};
+    var promise = o.contactPromise || 'within 24 hours';
+    var url = b.siteUrl + '/order/';
+    var seo = {
+      title: 'Order Saffron | ' + b.name,
+      description: 'Order Kashmiri Mongra saffron from Pampore. Send the form and our team contacts you ' + promise + ' to confirm the price, delivery and payment.',
+      ogTitle: 'Order Saffron | ' + b.name,
+      ogDescription: 'Send your order and our team contacts you ' + promise + ' on WhatsApp or email.'
+    };
+    var jsonLd = ld({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: b.siteUrl + '/' },
+            { '@type': 'ListItem', position: 2, name: 'Order', item: url }
+          ]
+        },
+        { '@type': 'WebPage', name: seo.title, url: url, publisher: { '@type': 'Organization', name: b.name } }
+      ]
+    });
+
+    function field(name, label, input, hint, required) {
+      return '          <div class="of-field" data-field="' + name + '">\n' +
+        '            <label for="of-' + name + '">' + label + (required ? '' : ' <span class="of-opt">(optional)</span>') + '</label>\n' +
+        (hint ? '            <p class="of-hint" id="of-' + name + '-hint">' + hint + '</p>\n' : '') +
+        '            ' + input + '\n' +
+        '            <p class="of-error" id="of-' + name + '-err" hidden></p>\n' +
+        '          </div>\n';
+    }
+    function described(name, hint) {
+      return ' aria-describedby="' + (hint ? 'of-' + name + '-hint ' : '') + 'of-' + name + '-err"';
+    }
+
+    var products = (data.products || []).filter(function (p) { return p.status === 'available'; });
+    var productOpts = '<option value="">Choose a product</option>' + products.map(function (p) {
+      var pv = productView(p);
+      var unitPrice = (p.sale && typeof p.sale.price === 'number') ? p.sale.price : p.price;
+      // data-unit-*, not data-price: main.js rewrites the text of every
+      // [data-price] element, which would replace the product name.
+      var inr = inrAttr(p) ? ' data-unit-inr="' + esc(p.inrPrice) + '"' : '';
+      return '<option value="' + esc(p.id) + '" data-unit-price="' + esc(unitPrice) + '"' + inr + '>' + esc(pv.name) + '</option>';
+    }).join('');
+    var countryOpts = '<option value="">Choose a country</option>' + (o.countries || []).map(function (c) {
+      return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>';
+    }).join('') + '<option value="OTHER">Another country</option>';
+    var maxQ = o.maxQuantity || 20;
+
+    var form =
+      '        <form id="sok-order" class="order-form" novalidate>\n' +
+      '          <div class="of-alert" id="of-alert" role="alert" hidden></div>\n' +
+      '          <fieldset>\n            <legend>What you want</legend>\n' +
+      field('product', 'Product', '<select id="of-product" name="product" required' + described('product') + '>' + productOpts + '</select>', '', true) +
+      field('quantity', 'Quantity', '<input id="of-quantity" name="quantity" type="number" inputmode="numeric" min="1" max="' + maxQ + '" step="1" value="1" required' + described('quantity') + '>', '', true) +
+      '            <p class="of-estimate" aria-live="polite" hidden>Estimate: <span id="of-estimate" data-price="0">AED 0</span>. Delivery is quoted separately.</p>\n' +
+      '          </fieldset>\n' +
+      '          <fieldset>\n            <legend>Your details</legend>\n' +
+      field('name', 'Full name', '<input id="of-name" name="name" type="text" autocomplete="name" maxlength="100" required' + described('name') + '>', '', true) +
+      field('phone', 'Mobile number (WhatsApp)', '<input id="of-phone" name="phone" type="tel" autocomplete="tel" maxlength="24" required' + described('phone', true) + '>', 'With the country code, for example +971 50 123 4567.', true) +
+      field('email', 'Email', '<input id="of-email" name="email" type="email" autocomplete="email" maxlength="254"' + described('email', true) + '>', 'Needed if you want us to contact you by email.', false) +
+      '          </fieldset>\n' +
+      '          <fieldset>\n            <legend>Where it goes</legend>\n' +
+      field('country', 'Country', '<select id="of-country" name="country" autocomplete="country" required' + described('country') + '>' + countryOpts + '</select>', '', true) +
+      field('country_other', 'Which country?', '<input id="of-country_other" name="country_other" type="text" autocomplete="country-name" maxlength="60"' + described('country_other', true) + '>', 'We do not ship to the European Union or the United Kingdom.', true) +
+      field('city', 'City', '<input id="of-city" name="city" type="text" autocomplete="address-level2" maxlength="80" required' + described('city') + '>', '', true) +
+      field('address', 'Delivery address', '<textarea id="of-address" name="address" rows="3" autocomplete="street-address" maxlength="500" required' + described('address') + '></textarea>', '', true) +
+      field('postal_code', 'PIN or postal code', '<input id="of-postal_code" name="postal_code" type="text" autocomplete="postal-code" maxlength="12"' + described('postal_code', true) + '>', 'Needed for India. Leave it empty if your area has none.', false) +
+      '          </fieldset>\n' +
+      '          <fieldset>\n            <legend>How we contact you</legend>\n' +
+      '          <div class="of-field" data-field="contact_pref">\n' +
+      '            <div class="of-radios" role="radiogroup" aria-describedby="of-contact_pref-err">\n' +
+      '              <label><input type="radio" name="contact_pref" value="whatsapp" checked> WhatsApp</label>\n' +
+      '              <label><input type="radio" name="contact_pref" value="email"> Email</label>\n' +
+      '            </div>\n' +
+      '            <p class="of-error" id="of-contact_pref-err" hidden></p>\n' +
+      '          </div>\n' +
+      field('notes', 'Notes', '<textarea id="of-notes" name="notes" rows="3" maxlength="1000"' + described('notes', true) + '></textarea>', 'A gift message, a good time to deliver, anything else.', false) +
+      '          </fieldset>\n' +
+      // Honeypot. Hidden from people and screen readers; bots fill it in.
+      '          <div class="of-hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>\n' +
+      '          <div class="of-field" data-field="consent">\n' +
+      '            <label class="of-check"><input id="of-consent" type="checkbox" name="consent" required aria-describedby="of-consent-err"> ' +
+      'I agree that ' + esc(b.name) + ' may use these details to contact me about this order and deliver it, as the <a href="' + pageUrl('privacy-policy.html') + '">privacy policy</a> explains.</label>\n' +
+      '            <p class="of-error" id="of-consent-err" hidden></p>\n' +
+      '          </div>\n' +
+      '          <div class="cf-turnstile" data-sitekey="' + esc(o.turnstileSiteKey || '') + '" data-action="order" data-theme="light"></div>\n' +
+      '          <button type="submit" class="btn btn-primary of-submit">Send order</button>\n' +
+      '          <p class="of-small">The estimate uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a> for delivery times.</p>\n' +
+      '        </form>\n';
+
+    var done =
+      '        <div id="sok-order-done" class="order-done" tabindex="-1" hidden>\n' +
+      '          <h2>Order received</h2>\n' +
+      '          <p>Your order <strong id="of-done-id"></strong> is being processed. Our team will contact you on WhatsApp or email ' + esc(promise) + '. Please keep this order ID.</p>\n' +
+      '          <p>We do not send a confirmation email, so write the ID down or take a screenshot now.</p>\n' +
+      '          <p id="of-done-total"></p>\n' +
+      '          <p><a class="btn btn-whatsapp" id="of-done-wa"' + waAttrs(b, 'Hi! My order ID is ORDERID.') + ' data-wa-pos="order-done" target="_blank" rel="noopener">Message us on WhatsApp</a></p>\n' +
+      '        </div>\n';
+
+    var scripts = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>\n' +
+      '<script src="/assets/js/order.js" defer></script>\n';
+
+    return head(data, { seo: seo, url: url, jsonLd: jsonLd, robots: 'noindex, follow' }) +
+      header(data, '') +
+      '\n<main id="main">\n' + breadcrumbs('Order') +
+      '\n  <section style="padding-top:24px;">\n    <div class="container order-wrap">\n' +
+      '        <h1>' + esc(o.heading || 'Order saffron') + '</h1>\n' +
+      '        <p class="section-sub">Fill this in and we will contact you ' + esc(promise) + ' on WhatsApp or email. We confirm the final price, the delivery charge and how to pay before anything is sent. Nothing is charged on this page.</p>\n' +
+      form + done +
+      '        <p class="of-alt">Rather order on WhatsApp? <a' + waAttrs(b) + ' data-wa-pos="order-page" target="_blank" rel="noopener">Message us</a> and we will take it from there.</p>\n' +
+      '    </div>\n  </section>\n</main>\n\n' +
+      footer(data, 'order', scripts);
+  }
+
   /* ---------- 404.html & sitemap.xml ---------- */
 
   function render404(data) {
@@ -1737,6 +1878,7 @@
     (data.products || []).forEach(function (p) {
       out[productPath(p) + 'index.html'] = renderProductDetail(data, p);
     });
+    if (data.order) out['order/index.html'] = renderOrderPage(data);
     // Drafts emit no page at all, same gate as the index and the sitemap.
     livePosts(data).forEach(function (p) {
       out[postPath(p) + 'index.html'] = renderPostPage(data, p);
@@ -1755,7 +1897,7 @@
     checkerHtml: checkerHtml, bodyWithChecker: bodyWithChecker,
     render404: render404, renderSitemap: renderSitemap,
     renderLlms: renderLlms, renderPrivacyPolicy: renderPrivacyPolicy,
-    renderPolicyPage: renderPolicyPage,
+    renderPolicyPage: renderPolicyPage, renderOrderPage: renderOrderPage,
     renderOverlayHtml: renderOverlayHtml, renderAll: renderAll,
     socialIconNames: socialIconNames
   };

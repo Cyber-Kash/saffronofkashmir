@@ -1231,7 +1231,7 @@
     "terms": {
       "title": "Terms and Conditions",
       "slug": "terms.html",
-      "lastUpdated": "29 August 2026",
+      "lastUpdated": "16 December 2026",
       "metaTitle": "Terms and Conditions | Saffron of Kashmir",
       "metaDescription": "Terms of sale for Saffron of Kashmir: how orders are made, prices, liability and governing law.",
       "sections": [
@@ -1257,7 +1257,7 @@
         },
         {
           "heading": "How an order is made",
-          "body": "Orders are placed over WhatsApp. Prices shown on this site are an invitation to order, not a binding offer. A contract is formed only when we confirm your order in writing and accept payment. Until then we may decline any order, for example if a size is out of stock or we cannot deliver to your address."
+          "body": "Orders are placed over WhatsApp or through the order form on this site. Sending the form takes no payment and does not by itself make a contract. Prices shown on this site are an invitation to order, not a binding offer. A contract is formed only when we confirm your order in writing and accept payment. Until then we may decline any order, for example if a size is out of stock or we cannot deliver to your address."
         },
         {
           "heading": "Prices and currency",
@@ -1292,7 +1292,7 @@
     "shipping": {
       "title": "Shipping Policy",
       "slug": "shipping-policy.html",
-      "lastUpdated": "29 August 2026",
+      "lastUpdated": "16 December 2026",
       "metaTitle": "Shipping Policy | Saffron of Kashmir",
       "metaDescription": "Where we ship, transit times, shipping charges, and who pays customs duties on international orders.",
       "sections": [
@@ -1302,7 +1302,7 @@
         },
         {
           "heading": "Processing",
-          "body": "Orders are confirmed over WhatsApp and dispatched within 2 working days of payment clearing. We send tracking details as soon as the parcel is collected."
+          "body": "Orders are confirmed with you on WhatsApp or by email and dispatched within 2 working days of payment clearing. We send tracking details as soon as the parcel is collected."
         },
         {
           "heading": "Transit times",
@@ -1384,11 +1384,11 @@
         },
         {
           "heading": "What we collect",
-          "body": "**When you order.** Your name, phone number and delivery address, given to us over WhatsApp. We need these to send you saffron. WhatsApp is operated by Meta and your messages are governed by their own privacy terms as well as this one.\n\n**When you subscribe.** Your email address, if you sign up for our discount offer. Held by Mailchimp.\n\n**When you browse.** Your approximate country, which Cloudflare, our host, reads from your connection. We use it to show prices in your currency, route you to the right WhatsApp number, and show the cookie banner where it applies. No other company is asked. Plus the usual analytics on which pages you visit, how you arrived, and what device you use.\n\nWe do not collect payment card details. We do not run a checkout."
+          "body": "**When you order.** Your name, mobile number and delivery address, and your email address if you give it. You can send these on WhatsApp or through the order form on this site. We need them to send you saffron. WhatsApp is operated by Meta and your messages are governed by their own privacy terms as well as this one.\n\nThe order form also records the product and quantity, how you want us to contact you, any notes you add, the time you ticked the consent box, and the order reference codes described below. It is stored on Cloudflare's database service and only our order team can see it, on a page that needs a sign-in. It does not record your IP address. On the order page, Cloudflare Turnstile runs a check in your browser to tell people from bots, under Cloudflare's own privacy terms.\n\n**When you subscribe.** Your email address, if you sign up for our discount offer. Held by Mailchimp.\n\n**When you browse.** Your approximate country, which Cloudflare, our host, reads from your connection. We use it to show prices in your currency, route you to the right WhatsApp number, and show the cookie banner where it applies. No other company is asked. Plus the usual analytics on which pages you visit, how you arrived, and what device you use.\n\nWe do not collect payment card details. We do not run a checkout."
         },
         {
           "heading": "Who processes it",
-          "body": "- **Google Analytics** (Google LLC): site usage statistics\n- **Meta Pixel** (Meta Platforms): advertising measurement\n- **Cloudflare Web Analytics** (Cloudflare): page view counts, added at the edge and without cookies\n- **Mailchimp** (Intuit): email list\n- **Cloudflare**: hosting and delivery, the country lookup, and server logs\n\nSome of these store or process data outside India."
+          "body": "- **Google Analytics** (Google LLC): site usage statistics\n- **Meta Pixel** (Meta Platforms): advertising measurement\n- **Cloudflare Web Analytics** (Cloudflare): page view counts, added at the edge and without cookies\n- **Mailchimp** (Intuit): email list\n- **Cloudflare**: hosting and delivery, the country lookup, server logs, storage of order form entries, and the Turnstile check on the order form\n\nSome of these store or process data outside India."
         },
         {
           "heading": "What we store in your browser",
@@ -1400,7 +1400,7 @@
         },
         {
           "heading": "How long we keep it",
-          "body": "- Order details: 3 years, for tax and dispute purposes\n- Email subscriptions: until you unsubscribe\n- Analytics: as long as Google and Meta retain it under their own policies"
+          "body": "- Order details: 3 years, for tax and dispute purposes. Order form entries are deleted automatically once they are 3 years old.\n- Email subscriptions: until you unsubscribe\n- Analytics: as long as Google and Meta retain it under their own policies"
         },
         {
           "heading": "Your rights",
@@ -1463,5 +1463,43 @@
     "image": "",
     "privacyHref": "/privacy-policy",
     "formEndpoint": "https://saffronofkashmir.us5.list-manage.com/subscribe/post?u=236b4cb10d93993487bd4853a&id=aace8dda1c&f_id=00e8a9e1f0"
+  },
+  "order": {
+    "enabled": false,
+    "heading": "Order saffron",
+    "turnstileSiteKey": "0x4AAAAAAGyDKqUtOzwEcPYn",
+    "contactPromise": "within 24 hours",
+    "retentionYears": 3,
+    "maxQuantity": 20,
+    "countries": [
+      {
+        "code": "IN",
+        "name": "India"
+      },
+      {
+        "code": "AE",
+        "name": "UAE"
+      },
+      {
+        "code": "SA",
+        "name": "Saudi Arabia"
+      },
+      {
+        "code": "QA",
+        "name": "Qatar"
+      },
+      {
+        "code": "OM",
+        "name": "Oman"
+      },
+      {
+        "code": "KW",
+        "name": "Kuwait"
+      },
+      {
+        "code": "BH",
+        "name": "Bahrain"
+      }
+    ]
   }
 }
