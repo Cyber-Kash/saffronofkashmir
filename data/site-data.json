@@ -1468,7 +1468,7 @@
     "formEndpoint": "https://saffronofkashmir.us5.list-manage.com/subscribe/post?u=236b4cb10d93993487bd4853a&id=aace8dda1c&f_id=00e8a9e1f0"
   },
   "order": {
-    "enabled": false,
+    "enabled": true,
     "heading": "Order saffron",
     "turnstileSiteKey": "0x4AAAAAAGyDKqUtOzwEcPYn",
     "contactPromise": "within 24 hours",
