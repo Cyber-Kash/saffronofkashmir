@@ -93,13 +93,14 @@ export function network(request) {
 export function upsertCustomer(db, c) {
   return db.prepare(
     'INSERT INTO customers (phone, name, email, country, city, address, postal_code, first_contact_at, first_channel, ' +
-    'last_contact_at, marketing, marketing_at, marketing_source, created_at) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'last_contact_at, marketing, marketing_at, marketing_source, created_at, region) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
     'ON CONFLICT(phone) DO UPDATE SET ' +
     'name = CASE WHEN customers.staff_edited = 1 OR customers.name <> \'\' THEN customers.name ELSE excluded.name END, ' +
     'email = CASE WHEN customers.staff_edited = 1 THEN customers.email ELSE COALESCE(customers.email, excluded.email) END, ' +
     'country = CASE WHEN excluded.country IS NOT NULL AND (customers.country IS NULL OR excluded.last_contact_at >= customers.last_contact_at) THEN excluded.country ELSE customers.country END, ' +
     'city = CASE WHEN COALESCE(excluded.city, \'\') <> \'\' AND (COALESCE(customers.city, \'\') = \'\' OR excluded.last_contact_at >= customers.last_contact_at) THEN excluded.city ELSE customers.city END, ' +
+    'region = CASE WHEN COALESCE(excluded.region, \'\') <> \'\' AND (COALESCE(customers.region, \'\') = \'\' OR excluded.last_contact_at >= customers.last_contact_at) THEN excluded.region ELSE customers.region END, ' +
     'address = CASE WHEN COALESCE(excluded.address, \'\') <> \'\' AND (COALESCE(customers.address, \'\') = \'\' OR excluded.last_contact_at >= customers.last_contact_at) THEN excluded.address ELSE customers.address END, ' +
     'postal_code = CASE WHEN COALESCE(excluded.postal_code, \'\') <> \'\' AND (COALESCE(customers.postal_code, \'\') = \'\' OR excluded.last_contact_at >= customers.last_contact_at) THEN excluded.postal_code ELSE customers.postal_code END, ' +
     'first_channel = CASE WHEN excluded.first_contact_at < customers.first_contact_at THEN excluded.first_channel ELSE customers.first_channel END, ' +
@@ -113,7 +114,7 @@ export function upsertCustomer(db, c) {
     'updated_at = excluded.created_at, version = customers.version + 1'
   ).bind(c.phone, c.name || '', c.email || null, c.country || null, c.city || null, c.address || null, c.postal_code || null,
     c.at, c.channel, c.at, c.marketing || 'unknown', c.marketing && c.marketing !== 'unknown' ? c.at : null,
-    c.marketing && c.marketing !== 'unknown' ? (c.marketing_source || null) : null, c.now || new Date().toISOString());
+    c.marketing && c.marketing !== 'unknown' ? (c.marketing_source || null) : null, c.now || new Date().toISOString(), c.region || null);
 }
 
 function linkOrder(db, orderId, phone) {
@@ -136,7 +137,7 @@ export function customerSteps(db, o, actor) {
   const yes = o.marketing_optin === 1;
   const steps = [
     upsertCustomer(db, { phone: phone, name: o.name, email: o.email, country: o.country === 'OTHER' ? null : o.country,
-      city: o.city, address: o.address, postal_code: o.postal_code, at: at, channel: orderChannel(o.source || 'web'),
+      city: o.city, region: o.region, address: o.address, postal_code: o.postal_code, at: at, channel: orderChannel(o.source || 'web'),
       marketing: yes ? 'yes' : 'unknown', marketing_source: 'order form', now: new Date().toISOString() }),
     linkOrder(db, o.id, phone)
   ];
@@ -148,7 +149,7 @@ export function customerSteps(db, o, actor) {
 // get their customer the next time the console loads. Two queries at most.
 export async function linkUnlinked(env) {
   const db = env.ORDERS;
-  const res = await db.prepare('SELECT id, created_at, name, phone, email, country, city, address, postal_code, source, marketing_optin ' +
+  const res = await db.prepare('SELECT id, created_at, name, phone, email, country, city, region, address, postal_code, source, marketing_optin ' +
     'FROM orders WHERE customer_id IS NULL ORDER BY created_at LIMIT ?').bind(LINK_BATCH).all();
   const rows = res.results || [];
   const steps = [];
@@ -286,13 +287,13 @@ export async function changeCustomer(request, env, me, id) {
   if (!c) return err(404, 'not_found', 'No such customer.');
   if (b.version !== c.version) return err(409, 'stale', 'Someone else changed this customer. Showing the latest.');
   const next = {}, bad = [], changes = {};
-  ['name', 'email', 'city', 'address', 'postal_code', 'country'].forEach(function (k) {
+  ['name', 'email', 'city', 'region', 'address', 'postal_code', 'country'].forEach(function (k) {
     if (!(k in b)) return;
     const v = k === 'address' ? text(b[k], true) : text(b[k]);
     if (k === 'name' && (v.length < 2 || v.length > 100)) bad.push(k);
     if (k === 'email' && v && (!EMAIL_RE.test(v) || v.length > 254)) bad.push(k);
     if (k === 'country' && v && !COUNTRY_RE.test(v)) bad.push(k);
-    if ((k === 'city' && v.length > 80) || (k === 'address' && v.length > 500) || (k === 'postal_code' && v.length > 12)) bad.push(k);
+    if ((k === 'city' && v.length > 80) || (k === 'region' && v.length > 60) || (k === 'address' && v.length > 500) || (k === 'postal_code' && v.length > 12)) bad.push(k);
     const val = k === 'email' ? (v.toLowerCase() || null) : (v || null);
     if ((c[k] || null) !== val) { next[k] = val; changes[k] = { from: c[k] || null, to: val }; }
   });
@@ -365,7 +366,9 @@ export function checkRow(row, opts) {
   v.email = get('email').toLowerCase();
   if (v.email && (!EMAIL_RE.test(v.email) || v.email.length > 254)) p.push(['email', 'Not a valid email address']);
   v.city = get('city'); v.address = get('address'); v.postal_code = get('postal_code').toUpperCase();
+  v.region = get('region');
   if (v.city.length > 80) p.push(['city', 'City is too long']);
+  if (v.region.length > 60) p.push(['region', 'State or emirate is too long']);
   if (v.address.length > 500) p.push(['address', 'Address is too long']);
   if (v.postal_code.length > 12) p.push(['postal_code', 'Postal code is too long']);
   v.notes = get('notes');
@@ -413,12 +416,12 @@ function orderInsert(db, id, v, at, stamp, source, importKey) {
   const delivered = v.stage === 'delivered';
   return db.prepare(
     'INSERT INTO orders (id, created_at, status, product, quantity, unit_price, currency, name, phone, email, country, country_other, ' +
-    'city, address, postal_code, contact_pref, notes, consent_at, stage_at, source, payment_status, import_key, customer_id) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, \'whatsapp\', ?, ?, ?, ?, ?, ?, (SELECT id FROM customers WHERE phone = ?)) ' +
+    'city, address, postal_code, contact_pref, notes, consent_at, stage_at, source, payment_status, import_key, customer_id, region) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, \'whatsapp\', ?, ?, ?, ?, ?, ?, (SELECT id FROM customers WHERE phone = ?), ?) ' +
     'ON CONFLICT(import_key) DO NOTHING'
   ).bind(id, at, v.stage, v.product.id, v.quantity, v.price.amount, v.price.currency, v.name, '+' + v.phone,
     v.email || null, v.country, v.city || '', v.address || '', v.postal_code || null, v.notes || null, stamp,
-    at, source, delivered ? 'paid' : 'unpaid', importKey, v.phone);
+    at, source, delivered ? 'paid' : 'unpaid', importKey, v.phone, v.region || null);
 }
 
 // POST /api/admin/orders: an order taken on WhatsApp, phone or Instagram.
@@ -435,7 +438,7 @@ export async function staffOrder(request, env, me) {
   const now = new Date().toISOString();
   const at = v.order_date && v.order_date < now.slice(0, 10) ? v.order_date + 'T12:00:00.000Z' : now;
   const steps = [
-    upsertCustomer(db, { phone: v.phone, name: v.name, email: v.email, country: v.country, city: v.city, address: v.address,
+    upsertCustomer(db, { phone: v.phone, name: v.name, email: v.email, country: v.country, city: v.city, region: v.region, address: v.address,
       postal_code: v.postal_code, at: v.first_contact && v.first_contact + 'T12:00:00.000Z' < at ? v.first_contact + 'T12:00:00.000Z' : at,
       channel: v.channel, marketing: v.marketing, marketing_source: 'staff: ' + me.email, now: now }),
     db.prepare('UPDATE customers SET last_contact_at = MAX(last_contact_at, ?) WHERE phone = ?').bind(at, v.phone)
@@ -517,7 +520,7 @@ export async function importRows(request, env, me) {
     const orderAt = v.product ? (v.order_date && v.order_date < today ? v.order_date + 'T12:00:00.000Z' : now) : null;
     const firstAt = v.first_contact ? v.first_contact + 'T12:00:00.000Z' : (orderAt || now);
     const contactAt = orderAt && orderAt > firstAt ? orderAt : firstAt;
-    steps.push(upsertCustomer(db, { phone: v.phone, name: v.name, email: v.email, country: v.country, city: v.city, address: v.address,
+    steps.push(upsertCustomer(db, { phone: v.phone, name: v.name, email: v.email, country: v.country, city: v.city, region: v.region, address: v.address,
       postal_code: v.postal_code, at: firstAt < contactAt ? firstAt : contactAt, channel: v.channel, marketing: v.marketing,
       marketing_source: 'import ' + batchId, now: now }));
     steps.push(db.prepare('UPDATE customers SET last_contact_at = MAX(last_contact_at, ?) WHERE phone = ?').bind(contactAt, v.phone));
@@ -665,7 +668,7 @@ export async function exportCustomers(env, me, url) {
   const db = env.ORDERS;
   const res = await db.prepare(CUSTOMER_SELECT + (only ? 'WHERE c.marketing = \'yes\' ' : '') + 'GROUP BY c.id ORDER BY c.first_contact_at').all();
   const rows = res.results || [];
-  const cols = ['name', 'phone', 'email', 'country', 'city', 'first_contact_at', 'first_channel', 'orders', 'last_order', 'marketing', 'marketing_at', 'marketing_source'];
+  const cols = ['name', 'phone', 'email', 'country', 'region', 'city', 'first_contact_at', 'first_channel', 'orders', 'last_order', 'marketing', 'marketing_at', 'marketing_source'];
   const lines = [cols.join(',')].concat(rows.map(function (c) {
     return cols.map(function (k) { return csvCell(k === 'phone' ? '+' + c.phone : c[k]); }).join(',');
   }));

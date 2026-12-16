@@ -156,9 +156,9 @@
             <p class="of-error" id="of-phone-err" hidden></p>
           </div>
           <div class="of-field" data-field="email">
-            <label for="of-email">Email <span class="of-opt">(optional)</span></label>
-            <p class="of-hint" id="of-email-hint">Needed if you want us to contact you by email.</p>
-            <input id="of-email" name="email" type="email" autocomplete="email" maxlength="254" aria-describedby="of-email-hint of-email-err">
+            <label for="of-email">Email</label>
+            <p class="of-hint" id="of-email-hint">We send your invoice here.</p>
+            <input id="of-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="of-email-hint of-email-err">
             <p class="of-error" id="of-email-err" hidden></p>
           </div>
           </fieldset>
@@ -175,16 +175,41 @@
             <input id="of-country_other" name="country_other" type="text" autocomplete="country-name" maxlength="60" aria-describedby="of-country_other-hint of-country_other-err">
             <p class="of-error" id="of-country_other-err" hidden></p>
           </div>
+          <div class="of-field" data-field="building">
+            <label for="of-building">Flat, villa or house number, and building</label>
+            <p class="of-hint" id="of-building-hint">For example, Flat 1204, Lake View Tower.</p>
+            <input id="of-building" name="building" type="text" autocomplete="address-line1" maxlength="120" required aria-describedby="of-building-hint of-building-err">
+            <p class="of-error" id="of-building-err" hidden></p>
+          </div>
+          <div class="of-field" data-field="street">
+            <label for="of-street">Street</label>
+            <input id="of-street" name="street" type="text" autocomplete="address-line2" maxlength="120" required aria-describedby="of-street-err">
+            <p class="of-error" id="of-street-err" hidden></p>
+          </div>
+          <div class="of-field" data-field="area">
+            <label for="of-area">Area or locality</label>
+            <p class="of-hint" id="of-area-hint">For example, JLT Cluster X, or Rajbagh.</p>
+            <input id="of-area" name="area" type="text" autocomplete="address-level3" maxlength="120" required aria-describedby="of-area-hint of-area-err">
+            <p class="of-error" id="of-area-err" hidden></p>
+          </div>
+          <div class="of-field" data-field="address2">
+            <label for="of-address2">Address line 2 <span class="of-opt">(optional)</span></label>
+            <p class="of-hint" id="of-address2-hint">Floor, landmark, or anything else that helps the courier.</p>
+            <input id="of-address2" name="address2" type="text" autocomplete="address-line3" maxlength="200" aria-describedby="of-address2-hint of-address2-err">
+            <p class="of-error" id="of-address2-err" hidden></p>
+          </div>
           <div class="of-field" data-field="city">
             <label for="of-city">City</label>
             <input id="of-city" name="city" type="text" autocomplete="address-level2" maxlength="80" required aria-describedby="of-city-err">
             <p class="of-error" id="of-city-err" hidden></p>
           </div>
-          <div class="of-field" data-field="address">
-            <label for="of-address">Delivery address</label>
-            <textarea id="of-address" name="address" rows="3" autocomplete="street-address" maxlength="500" required aria-describedby="of-address-err"></textarea>
-            <p class="of-error" id="of-address-err" hidden></p>
+          <div class="of-field" data-field="region">
+            <label for="of-region">State or emirate</label>
+            <input id="of-region" name="region" type="text" autocomplete="address-level1" maxlength="60" list="of-regions-ae" aria-describedby="of-region-err">
+            <p class="of-error" id="of-region-err" hidden></p>
           </div>
+          <datalist id="of-regions-ae"><option value="Abu Dhabi"><option value="Ajman"><option value="Dubai"><option value="Fujairah"><option value="Ras Al Khaimah"><option value="Sharjah"><option value="Umm Al Quwain"></datalist>
+          <datalist id="of-regions-in"><option value="Andaman and Nicobar Islands"><option value="Andhra Pradesh"><option value="Arunachal Pradesh"><option value="Assam"><option value="Bihar"><option value="Chandigarh"><option value="Chhattisgarh"><option value="Dadra and Nagar Haveli and Daman and Diu"><option value="Delhi"><option value="Goa"><option value="Gujarat"><option value="Haryana"><option value="Himachal Pradesh"><option value="Jammu and Kashmir"><option value="Jharkhand"><option value="Karnataka"><option value="Kerala"><option value="Ladakh"><option value="Lakshadweep"><option value="Madhya Pradesh"><option value="Maharashtra"><option value="Manipur"><option value="Meghalaya"><option value="Mizoram"><option value="Nagaland"><option value="Odisha"><option value="Puducherry"><option value="Punjab"><option value="Rajasthan"><option value="Sikkim"><option value="Tamil Nadu"><option value="Telangana"><option value="Tripura"><option value="Uttar Pradesh"><option value="Uttarakhand"><option value="West Bengal"></datalist>
           <div class="of-field" data-field="postal_code">
             <label for="of-postal_code">PIN or postal code <span class="of-opt">(optional)</span></label>
             <p class="of-hint" id="of-postal_code-hint">Needed for India. Leave it empty if your area has none.</p>
@@ -286,6 +311,6 @@
 
 <script src="/assets/js/main.js" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-<script src="/assets/js/order.js" defer></script>
+<script src="/assets/js/order.js?v=2" defer></script>
 </body>
 </html>

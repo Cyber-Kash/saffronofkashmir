@@ -77,10 +77,17 @@
     el('postal_code').required = india;
     var pl = fieldBox('postal_code').querySelector('label');
     pl.innerHTML = india ? 'PIN code' : 'PIN or postal code <span class="of-opt">(optional)</span>';
-    var byEmail = radioValue('contact_pref') === 'email';
-    el('email').required = byEmail;
-    var el2 = fieldBox('email').querySelector('label');
-    el2.innerHTML = byEmail ? 'Email' : 'Email <span class="of-opt">(optional)</span>';
+    // State in India, emirate in the UAE: needed there, optional elsewhere.
+    // The suggestion list follows the country.
+    var uae = country === 'AE';
+    var region = el('region');
+    if (region) {
+      region.required = india || uae;
+      region.setAttribute('list', india ? 'of-regions-in' : 'of-regions-ae');
+      if (!india && !uae) region.removeAttribute('list');
+      fieldBox('region').querySelector('label').innerHTML = india ? 'State' : uae ? 'Emirate'
+        : 'State, province or region <span class="of-opt">(optional)</span>';
+    }
   }
 
   function qty() {
@@ -112,7 +119,6 @@
   }
 
   el('country').addEventListener('change', function () { syncFields(); syncEstimate(); });
-  form.querySelectorAll('input[name="contact_pref"]').forEach(function (r) { r.addEventListener('change', syncFields); });
   el('product').addEventListener('change', syncEstimate);
   el('quantity').addEventListener('input', syncEstimate);
   var curr = document.getElementById('sok-curr');
@@ -129,12 +135,15 @@
     if (v.name.length < 2) e.name = 'Enter your full name.';
     var ph = v.phone.replace(/[\s().-]/g, '').replace(/^00/, '+');
     if (!/^\+[1-9][0-9]{7,14}$/.test(ph)) e.phone = 'Enter your mobile number with the country code, for example +971 50 123 4567.';
-    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) e.email = 'Enter a valid email address.';
-    if (!v.email && v.contact_pref === 'email') e.email = 'Enter your email address, or choose WhatsApp.';
+    if (!v.email) e.email = 'Enter your email address. We send your invoice there.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) e.email = 'Enter a valid email address.';
     if (!v.country) e.country = 'Choose the country to deliver to.';
     if (v.country === 'OTHER' && v.country_other.length < 2) e.country_other = 'Enter the country to deliver to.';
     if (v.city.length < 2) e.city = 'Enter your city.';
-    if (v.address.length < 5) e.address = 'Enter the full delivery address.';
+    if (v.building.length < 1) e.building = 'Enter the flat, villa or house number and the building.';
+    if (v.street.length < 2) e.street = 'Enter the street.';
+    if (v.area.length < 2) e.area = 'Enter the area or locality.';
+    if ((v.country === 'IN' || v.country === 'AE') && v.region.length < 2) e.region = v.country === 'IN' ? 'Enter your state.' : 'Enter your emirate.';
     if (v.country === 'IN' && !/^[1-9][0-9]{5}$/.test(v.postal_code)) e.postal_code = 'Enter the 6-digit PIN code.';
     if (!v.consent) e.consent = 'Tick the box to agree to the privacy policy.';
     return e;
@@ -151,7 +160,11 @@
       country: el('country').value,
       country_other: el('country_other').value.trim(),
       city: el('city').value.trim(),
-      address: el('address').value.trim(),
+      building: el('building').value.trim(),
+      street: el('street').value.trim(),
+      area: el('area').value.trim(),
+      address2: el('address2').value.trim(),
+      region: el('region').value.trim(),
       postal_code: el('postal_code').value.trim(),
       contact_pref: radioValue('contact_pref'),
       notes: el('notes').value.trim(),

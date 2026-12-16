@@ -54,7 +54,14 @@ CREATE TABLE IF NOT EXISTS orders (
   net_org        TEXT,                           -- the network provider's name
   journey        TEXT,                           -- JSON visit history sent by the browser with the form
   marketing_optin INTEGER,                       -- 1 when the offers box was ticked
-  import_key     TEXT                            -- imported orders only; a re-import of the same row is skipped
+  import_key     TEXT,                           -- imported orders only; a re-import of the same row is skipped
+  -- Added by migration 004: the delivery address in parts, from the order
+  -- form. `address` above still holds them joined, one per line.
+  building       TEXT,                           -- flat, villa or house number and building
+  street         TEXT,
+  area           TEXT,                           -- area or locality
+  address2       TEXT,                           -- optional second line: floor, landmark
+  region         TEXT                            -- state in India, emirate in the UAE
 );
 CREATE INDEX IF NOT EXISTS orders_created_at ON orders (created_at);
 CREATE INDEX IF NOT EXISTS orders_status ON orders (status);
@@ -108,7 +115,8 @@ CREATE TABLE IF NOT EXISTS customers (
   staff_edited   INTEGER NOT NULL DEFAULT 0,     -- 1 once staff set name or email: forms never overwrite them
   created_at     TEXT NOT NULL,
   updated_at     TEXT,
-  version        INTEGER NOT NULL DEFAULT 0
+  version        INTEGER NOT NULL DEFAULT 0,
+  region         TEXT                            -- added by migration 004: state or emirate
 );
 CREATE INDEX IF NOT EXISTS customers_last_contact ON customers (last_contact_at);
 

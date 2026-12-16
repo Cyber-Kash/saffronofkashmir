@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '593c795c570d';
+  var BUILD_ID = '0fd6df598985';
 
   /* ---------- helpers ---------- */
 
@@ -1817,6 +1817,23 @@
      and left out of the sitemap and llms.txt, because a form is not content.
      It is emitted whether or not data.order.enabled is on, so it can be tested
      at /order/ before any product page links to it. */
+  /* Suggestions for the State or emirate box. Free text is still accepted:
+     the lists only save typing and spelling mistakes. India: 28 states and
+     8 union territories. order.js points the box at the list for the
+     delivery country. */
+  var UAE_EMIRATES = ['Abu Dhabi', 'Ajman', 'Dubai', 'Fujairah', 'Ras Al Khaimah', 'Sharjah', 'Umm Al Quwain'];
+  var INDIA_STATES = ['Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh',
+    'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
+    'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra',
+    'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
+    'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'];
+  function regionLists() {
+    function list(id, names) {
+      return '          <datalist id="' + id + '">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>\n';
+    }
+    return list('of-regions-ae', UAE_EMIRATES) + list('of-regions-in', INDIA_STATES);
+  }
+
   function renderOrderPage(data) {
     var b = data.brand, o = data.order || {};
     var promise = o.contactPromise || 'within 24 hours';
@@ -1879,13 +1896,18 @@
       '          <fieldset>\n            <legend>Your details</legend>\n' +
       field('name', 'Full name', '<input id="of-name" name="name" type="text" autocomplete="name" maxlength="100" required' + described('name') + '>', '', true) +
       field('phone', 'Mobile number (WhatsApp)', '<input id="of-phone" name="phone" type="tel" autocomplete="tel" maxlength="24" required' + described('phone', true) + '>', 'With the country code, for example +971 50 123 4567.', true) +
-      field('email', 'Email', '<input id="of-email" name="email" type="email" autocomplete="email" maxlength="254"' + described('email', true) + '>', 'Needed if you want us to contact you by email.', false) +
+      field('email', 'Email', '<input id="of-email" name="email" type="email" autocomplete="email" maxlength="254" required' + described('email', true) + '>', 'We send your invoice here.', true) +
       '          </fieldset>\n' +
       '          <fieldset>\n            <legend>Where it goes</legend>\n' +
       field('country', 'Country', '<select id="of-country" name="country" autocomplete="country" required' + described('country') + '>' + countryOpts + '</select>', '', true) +
       field('country_other', 'Which country?', '<input id="of-country_other" name="country_other" type="text" autocomplete="country-name" maxlength="60"' + described('country_other', true) + '>', 'We do not ship to the European Union or the United Kingdom.', true) +
+      field('building', 'Flat, villa or house number, and building', '<input id="of-building" name="building" type="text" autocomplete="address-line1" maxlength="120" required' + described('building', true) + '>', 'For example, Flat 1204, Lake View Tower.', true) +
+      field('street', 'Street', '<input id="of-street" name="street" type="text" autocomplete="address-line2" maxlength="120" required' + described('street') + '>', '', true) +
+      field('area', 'Area or locality', '<input id="of-area" name="area" type="text" autocomplete="address-level3" maxlength="120" required' + described('area', true) + '>', 'For example, JLT Cluster X, or Rajbagh.', true) +
+      field('address2', 'Address line 2', '<input id="of-address2" name="address2" type="text" autocomplete="address-line3" maxlength="200"' + described('address2', true) + '>', 'Floor, landmark, or anything else that helps the courier.', false) +
       field('city', 'City', '<input id="of-city" name="city" type="text" autocomplete="address-level2" maxlength="80" required' + described('city') + '>', '', true) +
-      field('address', 'Delivery address', '<textarea id="of-address" name="address" rows="3" autocomplete="street-address" maxlength="500" required' + described('address') + '></textarea>', '', true) +
+      field('region', 'State or emirate', '<input id="of-region" name="region" type="text" autocomplete="address-level1" maxlength="60" list="of-regions-ae"' + described('region') + '>', '', true) +
+      regionLists() +
       field('postal_code', 'PIN or postal code', '<input id="of-postal_code" name="postal_code" type="text" autocomplete="postal-code" maxlength="12"' + described('postal_code', true) + '>', 'Needed for India. Leave it empty if your area has none.', false) +
       '          </fieldset>\n' +
       '          <fieldset>\n            <legend>How we contact you</legend>\n' +
@@ -1925,7 +1947,9 @@
       '        </div>\n';
 
     var scripts = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>\n' +
-      '<script src="/assets/js/order.js" defer></script>\n';
+      // ?v= moves when order.js changes its fields, so a browser holding the
+      // old script cannot run it against the new form.
+      '<script src="/assets/js/order.js?v=2" defer></script>\n';
 
     return head(data, { seo: seo, url: url, jsonLd: jsonLd, robots: 'noindex, follow' }) +
       header(data, '') +
