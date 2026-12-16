@@ -11,6 +11,7 @@ Read this fully before touching anything. These rules protect a **live business 
 - **One database, for orders only:** Cloudflare D1, named `sok-orders`, binding `ORDERS` (run guide P2-09). The table definition is `worker/schema.sql`; it was applied once in the D1 console, so change the file and the live table together. Branch preview links use the same database, so a test order on a preview is a real row: delete it afterwards. Order data lives there, never in this repo and never in client-side code.
 - **Order form secrets and settings:** `TURNSTILE_SECRET` is a Worker secret set by the owner. Until it exists `/api/order` answers 503 and the form tells the customer to use WhatsApp. `data.order` (locked in `tools/locked.json`) holds the public Turnstile site key, the contact promise, the retention period and the country list; `data.order.enabled` decides whether product pages show the "Order now" button. `/order/` is generated either way, with `noindex`, and is kept out of the sitemap and `llms.txt`.
 - **The team's order list** is `/admin/orders/`, a hand-written page (like `admin.html`, not build output) with `assets/admin/orders.js`. Cloudflare Access covers `/admin/*` and `/api/admin/*`, and `worker/access.js` checks the Access token again on every `/api/admin/` call, against `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `wrangler.jsonc`. Order alerts by email are off: Cloudflare Email Sending needs MX records, and MX records are never changed on this project.
+- **Two stores, one site (16 Dec 2026).** The site at its normal addresses is the international store: AED, with SAR, QAR, OMR and USD as straight conversions. The India store is under `/in/`: `in/index.html`, `in/products.html` and `in/products/<slug>/index.html`, rendered from `forStore(data, 'in')` and moved under `/in/` by `localiseIn()` in `templates.js`. INR is fixed at build time from `inrFor()`, the one India price rule, which the order form and the Worker also use. INR is NOT on the international switcher, because the India price is set below the exchange rate on purpose. Blog, recipes, policies and `/order/` are shared and have no twin. Each twin pair carries hreflang en, en-IN and x-default. The visitor's store is `localStorage` `sok_store` (`in` or `intl`): a head script sends India-time visitors on their first visit, and anyone who chose India, to the India twin; `main.js` adds the `/api/geo` fallback, the store switch in the nav, and on shared pages sends store links to the chosen store. A stored `intl` is never redirected, and a visitor from abroad who opens an India link stays there, because delivery in India belongs to the India store.
 - **Secrets never go in a file.** API keys and similar values are Worker secrets that the owner sets in the Cloudflare dashboard. Nothing in this repo may contain one.
 - **Hosting config lives in the repo root:** `wrangler.jsonc` (the Worker), `.assetsignore` (files never served), `_redirects` (every redirect) and `_headers` (security headers). Change them through a pull request like any other file.
 - All content lives in ONE file: `data/site-data.json` — the **single source of truth**.
@@ -87,7 +88,7 @@ that helper rather than filtering again.
 serves the file, because `html_handling` is `auto-trailing-slash`, and
 `/products/` redirects to `/products`. NEVER create `products/index.html`.
 The same holds for `admin.html` and the `admin/` folder: NEVER create `admin/index.html`.
-`order/index.html` is a generated page in its own folder. The check scripts list it by name, so a new single-folder page must be added to `pages()` in `tools/check_jsonld.py` and `tools/parity_check.py` and to `generated_files()` in `tools/check_output.py`, or it goes unchecked.
+`order/index.html` and the India store under `in/` are generated pages outside the root. The check scripts list it by name, so a new single-folder page must be added to `pages()` in `tools/check_jsonld.py` and `tools/parity_check.py` and to `generated_files()` in `tools/check_output.py`, or it goes unchecked.
 
 ---
 
@@ -646,9 +647,10 @@ Current modules, in source order:
 
 ### Country → currency mapping (in main.js)
 ```
-AE → AED   IN → INR   US → USD   SA → SAR   QA → QAR   OM → OMR
+AE → AED   IN → AED   US → USD   SA → SAR   QA → QAR   OM → OMR
 KW → AED   BH → AED   (all others) → USD
 ```
+IN maps to AED because India has its own store. A visitor from India on the international store is having it delivered elsewhere.
 
 ---
 
@@ -708,6 +710,7 @@ The admin panel is a single-page app. `SECTIONS` maps section keys to render fun
 | Multi-currency switcher | `templates.js`, `main.js`, `style.css`, `admin.js`, `admin.html`, `data/site-data.json` | AED base; geo-detect via `/api/geo`; localStorage preference |
 | Consent banner (P2-07) | `worker/index.js`, `wrangler.jsonc`, `templates.js`, `main.js`, `style.css`, `data/site-data.json` (privacy policy) | EU, EEA, UK, CH only; Consent Mode v2; Pixel waits for consent |
 | Order form (P2-09) | `worker/orders.js`, `worker/access.js`, `worker/index.js`, `worker/schema.sql`, `wrangler.jsonc`, `templates.js`, `assets/js/order.js`, `main.js`, `style.css`, `admin/orders/index.html`, `assets/admin/orders.js`, `_headers`, `data/site-data.json` (order settings, privacy, terms, shipping) | D1 `sok-orders`; Turnstile; order ID SOK-YYMMDD-XXXX; team list behind Access; no email alerts |
+| Region stores (16 Dec 2026) | `templates.js` (`forStore`, `localiseIn`, `inrFor`, `storeScript`, header switch, hreflang, sitemap), `main.js` (store module, referrer kept across the redirect, INR off the switcher), `assets/js/order.js`, `worker/orders.js`, `style.css`, `data/site-data.json` (India prices), `tools/` (checks cover `in/`) | India store at /in/ in INR; international store unchanged at its addresses |
 | Per-currency price markup | `templates.js`, `main.js`, `admin.js`, `data/site-data.json` | `markup` % per currency; admin-editable |
 
 ---

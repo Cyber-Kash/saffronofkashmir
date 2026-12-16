@@ -60,11 +60,13 @@ def main():
     if not pages:
         print("FAIL  no generated product pages found under products/*/index.html")
         return 1
+    # The India store's product pages carry the same ids (templates.js forStore).
+    pages += sorted(glob.glob(os.path.join(ROOT, "in", "products", "*", "index.html")))
 
     problems = []
     for path in pages:
         slug = os.path.basename(os.path.dirname(path))
-        rel = "products/" + slug + "/index.html"
+        rel = os.path.relpath(path, ROOT).replace("\\", "/")
         raw = open(path, encoding="utf-8").read()
 
         node = product_node(raw)

@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '5843c1ad894c';
+  var BUILD_ID = '7017477afb21';
 
   /* ---------- helpers ---------- */
 
@@ -60,6 +60,112 @@
     var inUrl = 'https://wa.me/' + n.india + '?text=' + msg;
     var aeUrl = 'https://wa.me/' + n.uae + '?text=' + msg;
     return ' href="' + esc(inUrl) + '" data-wa-in="' + esc(inUrl) + '" data-wa-ae="' + esc(aeUrl) + '"';
+  }
+
+  /* ---------- region stores ----------
+     The international store is the site at its normal addresses, priced in
+     AED with SAR, QAR, OMR and USD shown as straight conversions. The India
+     store lives under /in/: the same templates fed forStore(data, 'in'), so
+     prices are fixed in INR at build time, every WhatsApp link goes to the
+     India line, and localiseIn() moves the store links under /in/. Only the
+     pages that show prices have an India twin (home, products, each product);
+     blog, recipes, policies and the order form are shared. INR is not on the
+     international switcher: the India price is set below the exchange rate on
+     purpose, so showing it as a conversion of AED misstates both. */
+  var IN_PREFIX = '/in';
+  function isIn(x) { return !!(x && x.__store === 'in'); }
+  function groupDigits(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // AED times the INR rate and markup, rounded to INR's decimals.
+  function inrRate(brand, aed) {
+    var c = brand && brand.currencies && brand.currencies.INR;
+    if (!c || typeof aed !== 'number') return null;
+    var f = Math.pow(10, c.decimals || 0);
+    return Math.round(aed * c.rate * (1 + (c.markup || 0) / 100) * f) / f;
+  }
+  /* The one rule for a product's India price, used by the India store pages,
+     the order form estimate and the Worker's POST /api/order, so the page and
+     the order can never disagree: the fixed inrPrice when one is set and no
+     sale runs, otherwise the AED price (the sale price while a sale runs)
+     converted with the INR rate and markup. */
+  function inrFor(p, brand) {
+    var onSale = p.sale && typeof p.sale.price === 'number';
+    if (!onSale && typeof p.inrPrice === 'number' && p.inrPrice > 0) return p.inrPrice;
+    return inrRate(brand, onSale ? p.sale.price : p.price);
+  }
+  // Price as text. International output is exactly what it always was.
+  function moneyText(p, amount) {
+    return isIn(p) ? '\u20b9' + groupDigits(amount) : 'AED ' + amount;
+  }
+  function inUrl(url, site) {
+    return url.indexOf(site) === 0 ? site + IN_PREFIX + url.slice(site.length) : IN_PREFIX + url;
+  }
+  // The India copy of the data. Pure: the input is not modified.
+  function forStore(data, store) {
+    if (store !== 'in') return data;
+    var src = data.brand;
+    var d = JSON.parse(JSON.stringify(data));
+    var b = d.brand;
+    d.__store = 'in';
+    b.__store = 'in';
+    var india = waNumbers(src).india;
+    b.whatsappIndia = india; b.whatsappUae = india; b.whatsappNumber = india;
+    // AED figures stated in copy ("from AED 65") map to that product's India
+    // price. A figure two products share with different India prices, or one
+    // that is no product's price, converts at the INR rate instead.
+    var map = {}, clash = {};
+    data.products.forEach(function (p) {
+      var a = String((p.sale && typeof p.sale.price === 'number') ? p.sale.price : p.price), v = inrFor(p, src);
+      if (map[a] !== undefined && map[a] !== v) clash[a] = true;
+      map[a] = v;
+    });
+    function inrText(s) {
+      return s.replace(/AED (\d+(?:\.\d+)?)/g, function (_, n) {
+        var v = (map[n] !== undefined && !clash[n]) ? map[n] : inrRate(src, Number(n));
+        return '\u20b9' + groupDigits(v);
+      });
+    }
+    function walk(o) {
+      Object.keys(o).forEach(function (k) {
+        if (typeof o[k] === 'string') o[k] = inrText(o[k]);
+        else if (o[k] && typeof o[k] === 'object') walk(o[k]);
+      });
+    }
+    Object.keys(d).forEach(function (k) {
+      if (k === 'posts' || k === 'recipes' || k === 'policies' || k === 'brand') return;
+      if (d[k] && typeof d[k] === 'object') walk(d[k]);
+    });
+    d.products.forEach(function (p, i) {
+      var o = data.products[i];
+      p.__store = 'in';
+      if (o.sale && typeof o.sale.price === 'number') {
+        p.price = inrRate(src, o.price);
+        p.sale.price = inrFor(o, src);
+      } else {
+        p.price = inrFor(o, src);
+      }
+    });
+    b.baseCurrency = 'INR';
+    b.currencies = {};          // no currency switcher in the India store
+    return d;
+  }
+  function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  /* Move an India page's store links under /in/. Line by line, and lines that
+     carry the hreflang set, the store switch or the store script are left as
+     they are, because those name both stores on purpose. Shared pages (blog,
+     recipes, policies, order form) keep their one address. */
+  function localiseIn(html, site) {
+    var reHome = new RegExp(escRe(site) + '/(?=["#])', 'g');
+    var reProd = new RegExp(escRe(site) + '/products(?=["#/])', 'g');
+    return html.replace('<html lang="en" dir="ltr">', '<html lang="en-IN" dir="ltr" data-store="in">')
+      .split('\n').map(function (line) {
+        if (line.indexOf('hreflang=') !== -1 || line.indexOf('data-store-switch') !== -1 || line.indexOf('data-sok-store') !== -1) return line;
+        return line
+          .replace(/href="\/(#[^"]*)?"/g, function (_, h) { return 'href="/in/' + (h || '') + '"'; })
+          .replace(/href="\/products(?=["#/])/g, 'href="/in/products')
+          .replace(/href="\/order\/\?product=([^"&]*)"/g, 'href="/order/?product=$1&amp;ship=IN"')
+          .replace(reHome, site + '/in/')
+          .replace(reProd, site + '/in/products');
+      }).join('\n');
   }
 
   // Inline mini-markdown: [label](url), **bold**, *em*.
@@ -489,6 +595,17 @@
   }
 
   function productPriceHtml(p) {
+    // India store: INR fixed at build time, no data-price, so main.js leaves it.
+    if (isIn(p)) {
+      var onSale = p.sale && typeof p.sale.price === 'number';
+      var lbl = onSale && p.sale.label
+        ? ' <span style="background:#e8f5e9;color:#1d7a46;font-size:12.5px;font-weight:700;border-radius:99px;padding:3px 9px;">' + esc(p.sale.label) + '</span>'
+        : '';
+      return '<div class="p-price">' +
+        (onSale ? '<s style="font-size:15px;font-weight:400;color:var(--muted);">' + moneyText(p, p.price) + '</s> <span>' + moneyText(p, p.sale.price) + '</span> '
+                : '<span>' + moneyText(p, p.price) + '</span> ') +
+        '<span class="unit">' + esc(p.unitLabel) + '</span>' + lbl + '</div>';
+    }
     if (p.sale && typeof p.sale.price === 'number') {
       var saleLabel = p.sale.label
         ? ' <span style="background:#e8f5e9;color:#1d7a46;font-size:12.5px;font-weight:700;border-radius:99px;padding:3px 9px;">' + esc(p.sale.label) + '</span>'
@@ -601,6 +718,27 @@
     return out;
   }
 
+  /* First-visit routing to the India store, run before the page paints.
+     It runs only on an international page that has an India twin, and only
+     when the visitor has no stored choice and their clock is on India time,
+     or when they chose the India store before. A stored "intl" always wins.
+     It keeps the query string, so utm tags survive, and saves the original
+     referrer for the attribution code in main.js, which would otherwise see
+     this site as the referrer. It goes to the twin's path, not its full
+     address, so a preview link stays on its own host. main.js holds the
+     /api/geo fallback for India
+     visitors whose clock says otherwise. Google's crawler is not redirected:
+     it keeps no stored choice and does not run on India time. */
+  function storeScript() {
+    return '  <script data-sok-store>(function(){try{var d=document.documentElement;if(d.getAttribute("data-store")==="in")return;' +
+      'var s=localStorage.getItem("sok_store");if(s==="intl")return;var tz="";' +
+      'try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){}' +
+      'if(s==="in"||(!s&&(tz==="Asia/Kolkata"||tz==="Asia/Calcutta"))){' +
+      'var l=document.querySelector(\'link[rel="alternate"][hreflang="en-IN"]\');if(!l)return;' +
+      'localStorage.setItem("sok_store","in");try{sessionStorage.setItem("sok_ref0",document.referrer||"");}catch(e){}' +
+      'location.replace(l.getAttribute("href").replace(/^https?:\\/\\/[^\\/]+/,"")+location.search+location.hash);}}catch(e){}})();</script>';
+  }
+
   /* ---------- shared page chrome ---------- */
 
   function head(data, page, opts) {
@@ -614,7 +752,14 @@
       '  <meta name="description" content="' + esc(s.description) + '">\n' +
       '  <meta name="robots" content="' + esc(page.robots || 'index, follow') + '">\n' +
       '  <link rel="canonical" href="' + esc(url) + '">\n' +
-      '  <link rel="alternate" hreflang="en" href="' + esc(url) + '">\n\n' +
+      (page.twin
+        // A page with an India twin names both, and the international one is
+        // the default. localiseIn() leaves these lines alone on India pages.
+        ? '  <link rel="alternate" hreflang="en" href="' + esc(url) + '">\n' +
+          '  <link rel="alternate" hreflang="en-IN" href="' + esc(inUrl(url, b.siteUrl)) + '">\n' +
+          '  <link rel="alternate" hreflang="x-default" href="' + esc(url) + '">\n' +
+          storeScript() + '\n'
+        : '  <link rel="alternate" hreflang="en" href="' + esc(url) + '">\n\n') +
       '  <meta property="og:type" content="' + esc(page.ogType || 'website') + '">\n' +
       /* Product pages say og:type product and carry the price, so link previews
          and Meta's catalog read them as products. Everything else stays website. */
@@ -642,7 +787,8 @@
 
   function currencySelect(b) {
     var currs = b.currencies || {};
-    var order = ['AED', 'USD', 'INR', 'SAR', 'QAR', 'OMR'];
+    // INR is deliberately absent: India has its own store at /in/.
+    var order = ['AED', 'USD', 'SAR', 'QAR', 'OMR'];
     var opts = order.filter(function (c) { return currs[c]; }).map(function (c) {
       var cu = currs[c];
       return '      <option value="' + esc(c) + '" data-rate="' + esc(cu.rate) +
@@ -654,7 +800,8 @@
       opts + '\n    </select>\n';
   }
 
-  function header(data, current) {
+  // twinHref: this page's address in the other store, when it has one.
+  function header(data, current, twinHref) {
     const b = data.brand;
     const items = [
       ['index.html', 'Home'], ['products.html', 'Products'], ['recipes.html', 'Recipes'],
@@ -663,7 +810,9 @@
     const links = items.map(function (it) {
       const cur = it[0] === current ? ' aria-current="page"' : '';
       return '      <a href="' + pageUrl(it[0]) + '"' + cur + '>' + it[1] + '</a>';
-    }).join('\n');
+    }).join('\n') + '\n' + (isIn(data)
+      ? '      <a href="' + esc(twinHref || '/') + '" data-store-switch="intl">International store</a>'
+      : '      <a href="' + esc(twinHref || IN_PREFIX + '/') + '" data-store-switch="in">India store</a>');
     return '<body>\n<a class="skip-link" href="#main">Skip to content</a>\n\n' +
       '<header class="site-header">\n' +
       '  <nav class="nav-inner" aria-label="Main navigation">\n' +
@@ -951,8 +1100,8 @@
       '        <li><span aria-hidden="true">📍</span> Origin: ' + esc(c.originLine) + '</li>\n' +
       '      </ul>\n    </div>\n  </section>\n';
 
-    return head(data, { seoKey: 'home', file: 'index.html', jsonLd: jsonLd }, { appleIcon: true, preload: h.image }) +
-      header(data, 'index.html') +
+    return head(data, { seoKey: 'home', file: 'index.html', jsonLd: jsonLd, twin: true }, { appleIcon: true, preload: h.image }) +
+      header(data, 'index.html', isIn(data) ? '/' : IN_PREFIX + '/') +
       '\n<main id="main">\n\n' + hero + why + teaser + how + story + testi + faq + contact + '\n</main>\n\n' +
       footer(data, 'index');
   }
@@ -974,7 +1123,7 @@
   function merchantReturnPolicy(b) {
     return {
       '@type': 'MerchantReturnPolicy',
-      applicableCountry: SHIP_COUNTRIES,
+      applicableCountry: isIn(b) ? 'IN' : SHIP_COUNTRIES,
       returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
       merchantReturnDays: 7,                                  // "within 7 days of delivery"
       returnMethod: 'https://schema.org/ReturnByMail',
@@ -1002,6 +1151,7 @@
     }
     // 6-8 days for the Gulf since 16 Dec 2026 (owner figure). tools/figures.json
     // checks the copy; it cannot see these numbers, so keep them in step by hand.
+    if (isIn(b)) return [leg('IN', 3, 5)];          // the India store delivers in India
     return [leg('IN', 3, 5), leg(['AE', 'SA', 'QA', 'OM', 'KW', 'BH'], 6, 8)];
   }
 
@@ -1031,7 +1181,7 @@
           image: b.siteUrl + '/' + pv.image,
           url: productUrl(b, p),
           offers: {
-            '@type': 'Offer', priceCurrency: 'AED',
+            '@type': 'Offer', priceCurrency: isIn(pv) ? 'INR' : 'AED',
             price: String(pv.sale && typeof pv.sale.price === 'number' ? pv.sale.price : pv.price),
             priceValidUntil: (pv.sale && pv.sale.until) ? pv.sale.until : b.priceValidUntil,
             itemCondition: 'https://schema.org/NewCondition',
@@ -1076,7 +1226,7 @@
       var pv = productView(p);
       var specsArr = (p.specs || []).slice();
       if (pv.perGram && p.valueBlurb) {
-        specsArr = specsArr.concat([{ label: 'Value', value: 'AED ' + pv.perGram + '/g, ' + p.valueBlurb }]);
+        specsArr = specsArr.concat([{ label: 'Value', value: moneyText(pv, pv.perGram) + '/g, ' + p.valueBlurb }]);
       }
       var specs = '';
       if (specsArr.length) {
@@ -1104,8 +1254,8 @@
 
     const compareRows = data.products.filter(function (p) { return p.compare; }).map(function (p) {
       var pv = productView(p);
-      var perGram = pv.perGram ? 'AED ' + pv.perGram + '/g' : 'n/a';
-      return '            <tr><td>' + esc(pv.name) + '</td><td>AED ' + esc(pv.price) + '</td><td>' + perGram + '</td><td>' + esc(pv.compare.servings) + '</td><td>' + esc(pv.compare.bestFor) + '</td></tr>';
+      var perGram = pv.perGram ? moneyText(pv, pv.perGram) + '/g' : 'n/a';
+      return '            <tr><td>' + esc(pv.name) + '</td><td>' + moneyText(pv, esc(pv.price)) + '</td><td>' + perGram + '</td><td>' + esc(pv.compare.servings) + '</td><td>' + esc(pv.compare.bestFor) + '</td></tr>';
     }).join('\n');
 
     const compare =
@@ -1144,8 +1294,8 @@
       }).join('\n') +
       '\n      </div>\n    </div>\n  </section>\n';
 
-    return head(data, { seoKey: 'products', file: 'products.html', jsonLd: jsonLd }) +
-      header(data, 'products.html') +
+    return head(data, { seoKey: 'products', file: 'products.html', jsonLd: jsonLd, twin: true }) +
+      header(data, 'products.html', isIn(data) ? pageUrl('products.html') : IN_PREFIX + pageUrl('products.html')) +
       '\n<main id="main">\n' + breadcrumbs('Products') +
       '\n  <section style="padding-top:24px;">\n    <div class="container">\n' +
       '      <h1>' + esc(pp.h1) + '</h1>\n' +
@@ -1179,7 +1329,7 @@
           description: pv.schemaDesc,
           brand: { '@type': 'Brand', name: b.name },
           offers: {
-            '@type': 'Offer', priceCurrency: 'AED',
+            '@type': 'Offer', priceCurrency: isIn(pv) ? 'INR' : 'AED',
             price: String(pv.sale && typeof pv.sale.price === 'number' ? pv.sale.price : pv.price),
             // A sale end date wins; otherwise the standing date from brand.
             // Never compute this: a rolling date would change every build and
@@ -1252,14 +1402,14 @@
       title: (p.category === 'saffron'
         ? 'Kashmiri Mongra Saffron (Kesar) ' + p.size + ' Tin'
         : 'Buy ' + pv.schemaName) + ' | ' + b.name,
-      description: (p.descBody || pv.schemaDesc) + ' From AED ' + pv.price + '. Order on WhatsApp.',
+      description: (p.descBody || pv.schemaDesc) + ' From ' + moneyText(pv, pv.price) + '. Order on WhatsApp.',
       ogTitle: pv.schemaName + ' | ' + b.name,
       ogDescription: p.descBody || pv.schemaDesc
     };
 
     var specsArr = (p.specs || []).slice();
     if (pv.perGram && p.valueBlurb) {
-      specsArr = specsArr.concat([{ label: 'Value', value: 'AED ' + pv.perGram + '/g, ' + p.valueBlurb }]);
+      specsArr = specsArr.concat([{ label: 'Value', value: moneyText(pv, pv.perGram) + '/g, ' + p.valueBlurb }]);
     }
     var specs = '';
     if (specsArr.length) {
@@ -1299,7 +1449,9 @@
       '      <h2>More from ' + esc(b.name) + '</h2>\n      <ul class="related-products">\n' +
       others.map(function (x) {
         var xv = productView(x);
-        return '        <li><a href="' + productHref(x) + '">' + esc(xv.name) + ' - <span data-price="' + esc(xv.price) + '"' + inrAttr(xv) + '>AED ' + esc(xv.price) + '</span></a></li>';
+        var price = isIn(xv) ? '<span>' + moneyText(xv, xv.price) + '</span>'
+          : '<span data-price="' + esc(xv.price) + '"' + inrAttr(xv) + '>AED ' + esc(xv.price) + '</span>';
+        return '        <li><a href="' + productHref(x) + '">' + esc(xv.name) + ' - ' + price + '</a></li>';
       }).join('\n') +
       '\n      </ul>\n      <p><a href="' + pageUrl('products.html') + '">← Back to all products</a></p>\n' +
       '    </div>\n  </section>\n';
@@ -1307,9 +1459,10 @@
     return head(data, {
       seo: seo, url: url, ogImage: p.image, jsonLd: productDetailLd(data, p), ogType: 'product',
       // Same price as the Offer in productDetailLd: the sale price while a sale runs.
-      ogPrice: String(pv.sale && typeof pv.sale.price === 'number' ? pv.sale.price : pv.price)
+      ogPrice: String(pv.sale && typeof pv.sale.price === 'number' ? pv.sale.price : pv.price),
+      twin: true
     }, { appleIcon: true }) +
-      header(data, 'products.html') +
+      header(data, 'products.html', isIn(data) ? productHref(p) : IN_PREFIX + productHref(p)) +
       '\n<main id="main">\n' + breadcrumbs(pv.name, { label: 'Products', href: 'products.html' }) +
       hero + productFacts(data, p) + related + '</main>\n\n' +
       footer(data, 'product-detail');
@@ -1691,7 +1844,8 @@
       var unitPrice = (p.sale && typeof p.sale.price === 'number') ? p.sale.price : p.price;
       // data-unit-*, not data-price: main.js rewrites the text of every
       // [data-price] element, which would replace the product name.
-      var inr = inrAttr(p) ? ' data-unit-inr="' + esc(p.inrPrice) + '"' : '';
+      var inrUnit = inrFor(p, b);
+      var inr = inrUnit != null ? ' data-unit-inr="' + esc(inrUnit) + '"' : '';
       return '<option value="' + esc(p.id) + '" data-unit-price="' + esc(unitPrice) + '"' + inr + '>' + esc(pv.name) + '</option>';
     }).join('');
     var countryOpts = '<option value="">Choose a country</option>' + (o.countries || []).map(function (c) {
@@ -1738,7 +1892,7 @@
       '          </div>\n' +
       '          <div class="cf-turnstile" data-sitekey="' + esc(o.turnstileSiteKey || '') + '" data-action="order" data-theme="light"></div>\n' +
       '          <button type="submit" class="btn btn-primary of-submit">Send order</button>\n' +
-      '          <p class="of-small">The estimate uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a> for delivery times.</p>\n' +
+      '          <p class="of-small">For delivery in India the estimate is in rupees. For everywhere else it uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a> for delivery times.</p>\n' +
       '        </form>\n';
 
     var done =
@@ -1862,6 +2016,10 @@
       url(u + pageUrl('index.html'), 'weekly', '1.0') + '\n' +
       url(u + pageUrl('products.html'), 'weekly', '0.9') + '\n' +
       data.products.map(function (p) { return url(productUrl(data.brand, p), 'monthly', '0.8'); }).join('\n') + '\n' +
+      // India store twins. The hreflang set in each page head pairs them.
+      url(u + IN_PREFIX + pageUrl('index.html'), 'weekly', '0.9') + '\n' +
+      url(u + IN_PREFIX + pageUrl('products.html'), 'weekly', '0.8') + '\n' +
+      data.products.map(function (p) { return url(inUrl(productUrl(data.brand, p), u), 'monthly', '0.7'); }).join('\n') + '\n' +
       url(u + pageUrl('recipes.html'), 'monthly', '0.8') + '\n' +
       url(u + pageUrl('blogs.html'), 'monthly', '0.8') + '\n' +
       livePosts(data).map(function (p) { return url(postUrl(data.brand, p), 'monthly', '0.6'); }).join('\n') + '\n' +
@@ -1940,6 +2098,13 @@
       out[productPath(p) + 'index.html'] = renderProductDetail(data, p);
     });
     if (data.order) out['order/index.html'] = renderOrderPage(data);
+    // India store: the pages that show prices, rendered from India data.
+    var din = forStore(data, 'in'), site = data.brand.siteUrl;
+    out['in/index.html'] = localiseIn(renderIndex(din), site);
+    out['in/products.html'] = localiseIn(renderProducts(din), site);
+    (din.products || []).forEach(function (p) {
+      out['in/' + productPath(p) + 'index.html'] = localiseIn(renderProductDetail(din, p), site);
+    });
     // Drafts emit no page at all, same gate as the index and the sitemap.
     livePosts(data).forEach(function (p) {
       out[postPath(p) + 'index.html'] = renderPostPage(data, p);
@@ -1959,6 +2124,7 @@
     render404: render404, renderSitemap: renderSitemap,
     renderLlms: renderLlms, renderPrivacyPolicy: renderPrivacyPolicy,
     renderPolicyPage: renderPolicyPage, renderOrderPage: renderOrderPage,
+    forStore: forStore, inrFor: inrFor,
     renderOverlayHtml: renderOverlayHtml, renderAll: renderAll,
     socialIconNames: socialIconNames
   };

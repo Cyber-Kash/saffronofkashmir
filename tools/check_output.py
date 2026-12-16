@@ -84,6 +84,17 @@ def generated_files():
     for single in ("order/index.html",):
         if os.path.isfile(os.path.join(ROOT, single)):
             out.append(single)
+    # The India store under /in/.
+    if os.path.isdir(os.path.join(ROOT, "in")):
+        for name in sorted(os.listdir(os.path.join(ROOT, "in"))):
+            if name.endswith(".html"):
+                out.append("in/" + name)
+        d = os.path.join(ROOT, "in", "products")
+        if os.path.isdir(d):
+            for slug in sorted(os.listdir(d)):
+                p = "in/products/" + slug + "/index.html"
+                if os.path.isfile(os.path.join(ROOT, p)):
+                    out.append(p)
     for extra in ("sitemap.xml", "llms.txt", "build-id.json"):
         if os.path.isfile(os.path.join(ROOT, extra)):
             out.append(extra)

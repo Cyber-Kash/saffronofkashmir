@@ -49,6 +49,54 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://saffronofkashmir.com/in/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://saffronofkashmir.com/in/products</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://saffronofkashmir.com/in/products/royal-mongra-2g/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://saffronofkashmir.com/in/products/collectors-tin-5g/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://saffronofkashmir.com/in/products/heritage-reserve-10g/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://saffronofkashmir.com/in/products/saffron-honey-500ml/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://saffronofkashmir.com/in/products/saffron-oil-15ml/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://saffronofkashmir.com/in/products/kashmiri-kahwa-blend-100g/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://saffronofkashmir.com/recipes</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
