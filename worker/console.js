@@ -33,6 +33,7 @@
 
 import site from '../data/site-data.json' with { type: 'json' };
 import { json, text, sameOrigin, readJson, productName } from './orders.js';
+import { mailReady, sendMail, testMessage } from './mail.js';
 import { scoreOrders, present, listCustomers, getCustomer, changeCustomer, addCustomerNote, staffOrder, importRows,
   analytics, exportCustomers } from './customers.js';
 
@@ -100,6 +101,13 @@ export async function handleAdmin(request, env, path, email) {
     if (method === 'PATCH') return changeCustomer(request, env, me, cid);
     return err(405, 'method', 'Use GET or PATCH.');
   }
+  if (path === '/api/admin/alerts/test') {
+    if (me.role !== 'owner') return err(403, 'owner_only', 'Only the Owner can send a test alert.');
+    if (method !== 'POST') return err(405, 'method', 'Use POST.');
+    if (!mailReady(env)) return err(409, 'alerts_off', 'Email alerts are off: the ZeptoMail key is not set in Cloudflare yet.');
+    const sent = await sendMail(env, testMessage(me));
+    return sent.ok ? json({ ok: true, to: me.email }) : err(502, 'alert_failed', 'ZeptoMail did not accept the email (' + sent.status + ').');
+  }
   if (path === '/api/admin/import' || path === '/api/admin/analytics' || path === '/api/admin/export/customers') {
     if (me.role !== 'owner') return err(403, 'owner_only', 'Only the Owner can use this.');
     if (path === '/api/admin/import') return method === 'POST' ? importRows(request, env, me) : err(405, 'method', 'Use POST.');
@@ -138,7 +146,7 @@ async function getMe(env, me, method) {
   const cut = new Date(now.getTime() - SEEN_EVERY_MS).toISOString();
   await env.ORDERS.prepare('UPDATE staff SET last_seen = ? WHERE email = ? AND (last_seen IS NULL OR last_seen < ?)')
     .bind(now.toISOString(), me.email, cut).run();
-  return json({ email: me.email, name: me.name, role: me.role });
+  return json({ email: me.email, name: me.name, role: me.role, alerts: mailReady(env) });
 }
 
 function meta() {

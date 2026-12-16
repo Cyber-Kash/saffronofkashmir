@@ -244,3 +244,8 @@ details.tview .table-wrap { margin-top: 8px; }
   .hbar { grid-template-columns: 1fr auto; }
   .hbar .track { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Email alerts (mail.js): a failed alert on an order, and the warning above
+   the board when the latest website order's alert did not send. */
+.alert-bad { color: var(--danger); font-weight: 600; }
+#alert-warn { margin: 10px 18px 4px; }
