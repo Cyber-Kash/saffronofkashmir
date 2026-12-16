@@ -24,7 +24,13 @@ const CONSOLE = 'https://saffronofkashmir.com/admin/orders/';
 const TIMEOUT_MS = 8000;
 
 export function mailReady(env) {
-  return !!(env && env.ZEPTOMAIL_TOKEN && HOSTS.test(mailHost(env)));
+  return !!(mailKey(env) && HOSTS.test(mailHost(env)));
+}
+
+// The dashboard's Copy button may give the key with its "Zoho-enczapikey"
+// prefix or without it; either pasted value works.
+function mailKey(env) {
+  return String((env && env.ZEPTOMAIL_TOKEN) || '').trim().replace(/^zoho-enczapikey(\s+|$)/i, '').trim();
 }
 
 function mailHost(env) {
@@ -66,7 +72,7 @@ export async function sendMail(env, msg) {
     try {
       const res = await fetch('https://' + mailHost(env) + '/v1.1/email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Zoho-enczapikey ' + env.ZEPTOMAIL_TOKEN },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Zoho-enczapikey ' + mailKey(env) },
         body: body,
         signal: ctl.signal
       });
