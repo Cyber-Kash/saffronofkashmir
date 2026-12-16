@@ -226,7 +226,7 @@
         },
         {
           "label": "Lab values",
-          "value": "Crocin, picrocrocin and safranal for the current harvest: with the lab now, published here when the results come back"
+          "value": "Crocin, picrocrocin and safranal for the current harvest are in the lab report, sent on request"
         },
         {
           "label": "Storage",
@@ -1505,10 +1505,11 @@
   "productPage": {
     "servingBasis": "We count a serving as one dish for four people: about 20 to 25 threads, a good pinch. That is the amount our guide to [how much saffron to use](/blog/how-much-to-use/) gives for a pot of rice. A cup of saffron milk or kahwa takes less, 8 to 10 threads.",
     "threadNote": "A gram of saffron is usually 400 to 500 threads. The count changes with the cut and with how dry the threads are, and we have not published a count of our own. That works out at 16 to 25 servings a gram, and we quote the lower part of that range.",
-    "labNote": "That harvest is with the lab now, and we will publish the results on this page when they come back. The report gives the three numbers saffron is graded on: crocin for colour, picrocrocin for taste and safranal for aroma. Our guide to [reading a saffron lab report](/blog/read-lab-report/) explains each number.",
+    "labNote": "We send the lab report for the current harvest on request. It gives the three numbers saffron is graded on: crocin for colour, picrocrocin for taste and safranal for aroma. If you want to read it before you order, ask us on WhatsApp first. Our guide to [reading a saffron lab report](/blog/read-lab-report/) explains each number.",
     "deliveryNote": "India: 3-5 business days. UAE, the rest of the Middle East and other countries: 6-8 days in transit. We dispatch within 2 working days of payment clearing. Customs clearance is extra and outside our control. Delivery in India is free on orders over INR 4000. The [shipping policy](/shipping-policy) has the rest.",
     "deliveryShort": "India: 3-5 business days. UAE, the rest of the Middle East and other countries: 6-8 days in transit, plus customs clearance.",
-    "labPending": true,
-    "labFaq": "Not for this harvest yet. It is with the lab now, and we will publish the results on this page when they come back."
+    "labPending": false,
+    "labFaq": "Not for this harvest yet. It is with the lab now, and we will publish the results on this page when they come back.",
+    "labPendingNote": "That harvest is with the lab now, and we will publish the results on this page when they come back. The report gives the three numbers saffron is graded on: crocin for colour, picrocrocin for taste and safranal for aroma. Our guide to [reading a saffron lab report](/blog/read-lab-report/) explains each number."
   }
 }

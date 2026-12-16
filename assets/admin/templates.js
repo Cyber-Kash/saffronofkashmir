@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = 'ad91a99f0dd3';
+  var BUILD_ID = '5843c1ad894c';
 
   /* ---------- helpers ---------- */
 
@@ -1235,7 +1235,8 @@
         '      <p>About <strong>' + esc(servings) + ' servings</strong>. ' + inlineMd(b, pp.servingBasis) + '</p>\n' +
         '      <p>' + inlineMd(b, pp.threadNote) + '</p>\n' : '') +
       '      <h2>Harvest and lab report</h2>\n' +
-      '      <p>' + (b.harvestYear ? 'This tin holds the ' + esc(b.harvestYear) + ' harvest from Pampore. ' : '') + inlineMd(b, pp.labNote) + '</p>\n' +
+      '      <p>' + (b.harvestYear ? 'This tin holds the ' + esc(b.harvestYear) + ' harvest from Pampore. ' : '') +
+        inlineMd(b, (pp.labPending && pp.labPendingNote) ? pp.labPendingNote : pp.labNote) + '</p>\n' +
       (pp.deliveryNote ? '      <h2>Delivery</h2>\n      <p>' + inlineMd(b, pp.deliveryNote) + '</p>\n' : '') +
       (faq.length ? '      <h2>Questions about this tin</h2>\n' + faq.map(function (qa) {
         return '      <h3>' + esc(qa.q) + '</h3>\n      <p>' + inlineMd(b, qa.a) + '</p>';
