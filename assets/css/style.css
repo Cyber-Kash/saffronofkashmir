@@ -457,6 +457,13 @@ details.read-more h3 { font-size: 18px; color: var(--burgundy); margin-top: 18px
 
 /* ---------- Order form, /order/ (run guide P2-09) ---------- */
 .pd-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Order now, with the WhatsApp question link under it (buyActions). */
+.buy-actions { display: flex; flex-direction: column; gap: 10px; }
+.wa-ask { color: var(--wa-green-dark); font-weight: 600; font-size: 14.5px; text-decoration: none; text-align: center; }
+.wa-ask:hover { text-decoration: underline; }
+.pd-info .buy-actions { align-items: flex-start; }
+.pd-info .buy-actions .btn { min-width: 220px; }
+.pd-info .wa-ask { text-align: left; }
 .order-wrap { max-width: 720px; }
 .order-form fieldset { border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); padding: 16px 18px 4px; margin: 0 0 16px; }
 .order-form legend { font-family: var(--font-display); font-size: 18px; padding: 0 6px; color: var(--ink); }

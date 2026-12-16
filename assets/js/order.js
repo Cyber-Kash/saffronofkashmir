@@ -215,11 +215,18 @@
     document.getElementById('of-done-id').textContent = res.id;
     document.getElementById('of-done-total').textContent =
       res.quantity + ' x ' + res.product + '. Estimate ' + fmt(res.total, res.currency) + ', plus delivery.';
+    // The WhatsApp button carries the order, so the team can find it in the
+    // console by its ID. Only the ID, the item and the estimate: the address
+    // stays in the console and out of the link. It goes to the line for the
+    // delivery country (India deliveries to the India number), and both
+    // routed attributes get the same link so a late country lookup cannot
+    // swap it back.
     var wa = document.getElementById('of-done-wa');
-    ['href', 'data-wa-in', 'data-wa-ae'].forEach(function (attr) {
-      var val = wa.getAttribute(attr);
-      if (val) wa.setAttribute(attr, val.split('ORDERID').join(encodeURIComponent(res.id)));
-    });
+    var line = wa.getAttribute(v.country === 'IN' ? 'data-wa-in' : 'data-wa-ae') || wa.getAttribute('href') || '';
+    var msg = 'Hi! I just placed order ' + res.id + ' on the website: ' + res.quantity + ' x ' + res.product +
+      ', estimate ' + fmt(res.total, res.currency) + ' plus delivery.';
+    var url = line.split('?')[0] + '?text=' + encodeURIComponent(msg);
+    ['href', 'data-wa-in', 'data-wa-ae'].forEach(function (attr) { wa.setAttribute(attr, url); });
     form.hidden = true;
     var alt = form.parentNode.querySelector('.of-alt');
     if (alt) alt.hidden = true;

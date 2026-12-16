@@ -114,9 +114,9 @@
     "privacyLastUpdated": "2026-08-09",
     "home": {
       "title": "Saffron of Kashmir | Buy Pure Mongra Saffron from Pampore",
-      "description": "Buy authentic Kashmiri Mongra saffron direct from Pampore. Lab tested to ISO 3632 Category I, NABL-accredited lab report. Order on WhatsApp, from AED 65.",
+      "description": "Buy authentic Kashmiri Mongra saffron direct from Pampore. Lab tested to ISO 3632 Category I, NABL-accredited lab report. Order online, from AED 65.",
       "ogTitle": "Saffron of Kashmir | Pure Mongra Saffron from Pampore",
-      "ogDescription": "Authentic Kashmiri Mongra saffron, grown and packed in Pampore. Lab tested to ISO 3632 Category I. Order on WhatsApp."
+      "ogDescription": "Authentic Kashmiri Mongra saffron, grown and packed in Pampore. Lab tested to ISO 3632 Category I. Order online or on WhatsApp."
     },
     "products": {
       "title": "Mongra Saffron, Honey, Oil & Kahwa | Saffron of Kashmir",
@@ -145,7 +145,7 @@
       "label": "Shop Saffron - from AED 65",
       "href": "/products"
     },
-    "waCtaLabel": "Order on WhatsApp",
+    "waCtaLabel": "Ask on WhatsApp",
     "points": [
       "Lab tested to ISO 3632 Category I",
       "Grown and packed in Pampore",
@@ -177,7 +177,7 @@
       {
         "icon": "🇮🇳",
         "title": "India Delivery in 3-5 Days",
-        "text": "Order via WhatsApp. Delivery takes 3-5 business days across India. Free delivery on orders over INR 4000."
+        "text": "Order online or on WhatsApp. Delivery takes 3-5 business days across India. Free delivery on orders over INR 4000."
       },
       {
         "icon": "🇦🇪",
@@ -394,12 +394,12 @@
     "heading": "How It Works",
     "steps": [
       {
-        "title": "Message us on WhatsApp",
-        "text": "Tap any order button. Your message is pre-filled with the product name. Tell us your delivery address."
+        "title": "Order online",
+        "text": "Tap \"Order now\" on any product and fill in your name, phone and delivery address. Questions first? Ask us on WhatsApp."
       },
       {
         "title": "We confirm your order",
-        "text": "We confirm availability, total price, and payment details on WhatsApp, then dispatch your order."
+        "text": "We contact you on WhatsApp within 24 hours to confirm availability, total price and payment, then dispatch your order."
       },
       {
         "title": "Delivered to your door",
@@ -449,7 +449,7 @@
       },
       {
         "q": "How do I place an order?",
-        "a": "You order on WhatsApp, not through a checkout. Tap any \"Order on WhatsApp\" button and the message is pre-filled with the product name. We reply to confirm your saffron, delivery address, and payment. There is no minimum order."
+        "a": "Tap \"Order now\" on any product and fill in the short form: the saffron you want, your delivery address and a phone number. We contact you on WhatsApp or email within 24 hours to confirm the total, delivery and payment. There is no card checkout and no minimum order. If you would rather chat, message us on WhatsApp and we will take the order there."
       },
       {
         "q": "How do I know the saffron is genuine?",
@@ -488,7 +488,7 @@
   },
   "productsPage": {
     "h1": "Buy Kashmiri Mongra Saffron from Pampore",
-    "sub": "Every product starts with the same ingredient: pure Mongra grade saffron from Pampore. Order on WhatsApp.",
+    "sub": "Every product starts with the same ingredient: pure Mongra grade saffron from Pampore. Order online or on WhatsApp.",
     "filters": [
       {
         "key": "saffron",
@@ -539,7 +539,7 @@
         {
           "icon": "💬",
           "title": "Payment",
-          "text": "Order on WhatsApp. We confirm the total and payment options with you directly before dispatch. No minimum order."
+          "text": "Order online or on WhatsApp. We confirm the total and payment options with you directly before dispatch. No minimum order."
         },
         {
           "icon": "🏨",
@@ -742,8 +742,8 @@
       "orderText": "Pure Kashmiri Mongra grade. Lab tested to ISO 3632 Category I. Grown and packed in Pampore.",
       "priceAmount": 65,
       "priceUnit": "/ 2g tin",
-      "waLabel": "Order on WhatsApp",
-      "waText": "Hi! I'd like to order Mongra Saffron from Saffron of Kashmir.",
+      "waLabel": "Questions? Ask on WhatsApp",
+      "waText": "Hi! I have a question about your saffron.",
       "alsoHeading": "Also from SOK",
       "links": [
         {
