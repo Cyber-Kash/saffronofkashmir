@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = 'a8c05a8867da';
+  var BUILD_ID = '316bb35ee378';
 
   /* ---------- helpers ---------- */
 
@@ -993,7 +993,9 @@
         }
       };
     }
-    return [leg('IN', 3, 5), leg(['AE', 'SA', 'QA', 'OM', 'KW', 'BH'], 4, 6)];
+    // 6-8 days for the Gulf since 16 Dec 2026 (owner figure). tools/figures.json
+    // checks the copy; it cannot see these numbers, so keep them in step by hand.
+    return [leg('IN', 3, 5), leg(['AE', 'SA', 'QA', 'OM', 'KW', 'BH'], 6, 8)];
   }
 
   /* The three saffron tins are one product at three weights, not three
@@ -1182,15 +1184,66 @@
             hasMerchantReturnPolicy: merchantReturnPolicy(b)
           }
         }
-      ]
+      ].concat(productFaq(data, p).length ? [{
+        '@type': 'FAQPage',
+        mainEntity: productFaq(data, p).map(function (qa) {
+          return { '@type': 'Question', name: qa.q, acceptedAnswer: { '@type': 'Answer', text: plainMd(qa.a) } };
+        })
+      }] : [])
     });
+  }
+
+  /* Run guide P2-10. The saffron tins get the facts a buyer asks before
+     ordering: how far a tin goes, which harvest it is, the lab report and
+     delivery. Everything comes from data: compare.servings per tin, the
+     harvest year from brand, the rest from data.productPage. Nothing is
+     shown for the gift products, which make none of these claims. */
+  function storageText(p) {
+    var row = (p.specs || []).filter(function (s) { return s.label === 'Storage'; })[0];
+    return row ? row.value : '';
+  }
+  function productFaq(data, p) {
+    var pp = data.productPage, b = data.brand;
+    if (p.category !== 'saffron' || !pp) return [];
+    var servings = p.compare && p.compare.servings;
+    var out = [];
+    if (servings) out.push({ q: 'How many servings are in the ' + p.size + ' tin?',
+      a: 'About ' + servings + ', counting a serving as one dish for four: about 20 to 25 threads. A cup of saffron milk or kahwa takes less.' });
+    if (b.harvestYear) out.push({ q: 'Which harvest is in the tin?',
+      a: 'The ' + b.harvestYear + ' harvest, grown, harvested and packed in Pampore.' });
+    out.push({ q: 'Can I see the lab report before I order?',
+      a: 'Yes. Ask us on WhatsApp and we will send the lab report for the current harvest.' });
+    // Day counts live in data, where tools/check_figures.py can see them.
+    if (pp.deliveryShort) out.push({ q: 'How long does delivery take?', a: pp.deliveryShort });
+    if (storageText(p)) out.push({ q: 'How should I store it?', a: storageText(p) });
+    return out;
+  }
+  function productFacts(data, p) {
+    var pp = data.productPage, b = data.brand;
+    if (p.category !== 'saffron' || !pp) return '';
+    var servings = p.compare && p.compare.servings;
+    var faq = productFaq(data, p);
+    return '\n  <section class="pd-facts">\n    <div class="container pd-more">\n' +
+      (servings ? '      <h2>How far the ' + esc(p.size) + ' tin goes</h2>\n' +
+        '      <p>About <strong>' + esc(servings) + ' servings</strong>. ' + inlineMd(b, pp.servingBasis) + '</p>\n' +
+        '      <p>' + inlineMd(b, pp.threadNote) + '</p>\n' : '') +
+      '      <h2>Harvest and lab report</h2>\n' +
+      '      <p>' + (b.harvestYear ? 'This tin holds the ' + esc(b.harvestYear) + ' harvest from Pampore. ' : '') + inlineMd(b, pp.labNote) + '</p>\n' +
+      (pp.deliveryNote ? '      <h2>Delivery</h2>\n      <p>' + inlineMd(b, pp.deliveryNote) + '</p>\n' : '') +
+      (faq.length ? '      <h2>Questions about this tin</h2>\n' + faq.map(function (qa) {
+        return '      <h3>' + esc(qa.q) + '</h3>\n      <p>' + inlineMd(b, qa.a) + '</p>';
+      }).join('\n') + '\n' : '') +
+      '    </div>\n  </section>\n';
   }
 
   function renderProductDetail(data, p) {
     var b = data.brand, pv = productView(p);
     var url = productUrl(b, p);
     var seo = {
-      title: 'Buy ' + pv.schemaName + ' | ' + b.name,
+      // Saffron tins carry the words people search for (run guide P2-10).
+      title: (p.category === 'saffron'
+        ? 'Kashmiri Mongra Saffron (Kesar) ' + p.size + ' Tin'
+        : 'Buy ' + pv.schemaName) + ' | ' + b.name,
       description: (p.descBody || pv.schemaDesc) + ' From AED ' + pv.price + '. Order on WhatsApp.',
       ogTitle: pv.schemaName + ' | ' + b.name,
       ogDescription: p.descBody || pv.schemaDesc
@@ -1250,7 +1303,7 @@
     }, { appleIcon: true }) +
       header(data, 'products.html') +
       '\n<main id="main">\n' + breadcrumbs(pv.name, { label: 'Products', href: 'products.html' }) +
-      hero + related + '</main>\n\n' +
+      hero + productFacts(data, p) + related + '</main>\n\n' +
       footer(data, 'product-detail');
   }
 

@@ -251,9 +251,10 @@ branch point via a stash.
     photograph of adulterated market samples beside ours.
   - production-figures has no own-yield figure.
 - Terms page has not been read by a lawyer or CA in India.
-- Transit times (4-6 days) and processing time (2 working days) are
-  owner-supplied and unmeasured. Correct after the first real
-  international shipment.
+- Transit times (3-5 business days India, 6-8 days everywhere else,
+  owner figures of 16 Dec 2026, replacing 4-6) and processing time (2
+  working days) are owner-supplied and unmeasured. Correct after the
+  first real international shipment.
 - Testimonial provenance unconfirmed for the two remaining
   testimonials. Both were added in the initial bulk upload 8ee9734 on
   12 Jun 2026 and nothing in the repo distinguishes real from
