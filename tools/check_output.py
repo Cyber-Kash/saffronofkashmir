@@ -71,7 +71,7 @@ def generated_files():
     for name in sorted(os.listdir(ROOT)):
         if name.endswith(".html") and name != "admin.html":
             out.append(name)
-    for sub in ("products", "blog"):
+    for sub in ("products", "blog", "recipes"):
         d = os.path.join(ROOT, sub)
         if not os.path.isdir(d):
             continue

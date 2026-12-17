@@ -373,6 +373,11 @@
   }
 
   const MD_HINT = 'Supports links and emphasis: <code>[text](page.html)</code>, <code>[text](wa:Your WhatsApp message)</code>, <code>**bold**</code>, <code>*italic*</code>.';
+  // Price tokens are filled in from the product data when the pages are built
+  // (fillPrices in templates.js), so a price change never leaves an old figure.
+  const PRICE_HINT = 'Write prices as tokens, never as figures: <code>{price:royal-mongra-2g}</code>, <code>{perGram:heritage-reserve-10g}</code>, ' +
+    '<code>{perGramRange}</code> (e.g. ₹450-500), <code>{perGramFrom}</code>, <code>{kgFrom}</code>, <code>{priceIn:royal-mongra-2g}</code> (the India price, on any page). ' +
+    'In a product\'s own fields, <code>{price}</code> and <code>{perGram}</code> mean that product. A token that names no product stops the publish.';
 
   /* ================= the publish gate =================
 
@@ -1363,6 +1368,7 @@
       card('🌅', 'Hero (top of page)',
         f('Small line above the title', 'hero.eyebrow') +
         f('Main heading (H1)', 'hero.title', { type: 'textarea', rows: 2 }) +
+        f('Main heading (H1), India store', 'hero.titleIn', { type: 'textarea', rows: 2, hint: 'Used on /in/ instead of the heading above. Leave blank to use the same heading.' }) +
         f('Intro paragraph', 'hero.lead', { type: 'textarea' }) +
         '<div class="grid2">' +
         f('Primary button text', 'hero.primaryCta.label') +
@@ -1417,6 +1423,9 @@
       card('📃', 'Page heading',
         f('Page title (H1)', 'productsPage.h1') +
         f('Subtitle', 'productsPage.sub', { type: 'textarea', rows: 2 }) +
+        '<div class="subgrp"><div class="lbl">India store (/in/products)</div>' +
+        f('Page title (H1), India store', 'productsPage.h1In', { hint: 'Leave blank to use the same heading.' }) +
+        f('Subtitle, India store', 'productsPage.subIn', { type: 'textarea', rows: 2, hint: PRICE_HINT }) + '</div>' +
         '<div class="subgrp"><div class="lbl">Filter buttons</div>' +
         f('“All” button text', 'productsPage.allLabel') +
         rowsEditor('productsPage.filters',
@@ -1463,6 +1472,13 @@
           f('Description on products page', p + '.pageDesc', { type: 'textarea', rows: 2 }) +
           f('Description on homepage', p + '.homeDesc', { type: 'textarea', rows: 2, hint: 'Used when “Show on homepage” is on. Leave blank to reuse the products-page text.' }) +
           f('Schema description body (no size)', p + '.descBody', { type: 'textarea', rows: 2, hint: 'Auto-derives: “Base name Size. [this text]” for Google.' }) +
+          '<div class="subgrp"><div class="lbl">India store page (/in/products/…)</div>' +
+          '<div class="hint">Each field is used on the India copy of this product page only. Leave one blank to keep the international wording. ' + PRICE_HINT + '</div>' +
+          f('Page heading (H1), India', p + '.h1In', { placeholder: 'Royal Mongra 2g: Kashmiri Mongra Kesar' }) +
+          f('Browser-tab / Google title, India', p + '.titleIn', { hint: 'Leave blank for saffron tins: theirs is built automatically. Aim for ≤ 60 characters.' }) +
+          f('Google description, India', p + '.descriptionIn', { type: 'textarea', rows: 2, hint: 'Aim for ≤ 160 characters.' }) +
+          f('Text under the heading, India', p + '.descBodyIn', { type: 'textarea', rows: 2 }) + '</div>' +
+          f('Recipe to link from this page', p + '.recipe', { type: 'select', options: [{ v: '', l: 'None (link to all recipes)' }].concat((S.data.recipes || []).filter(r => r.pageSlug).map(r => ({ v: r.id, l: r.name }))), hint: 'Only recipes that have their own page are listed.' }) +
           '<div class=”subgrp”><div class=”lbl”>Details table (optional)</div>' +
           rowsEditor(p + '.specs',
             [{ key: 'label', label: 'Label', w: '140px' }, { key: 'value', label: 'Value' }],
@@ -1479,7 +1495,15 @@
           'Add product')) +
 
       card('⚖️', 'Comparison section heading',
-        '<div class="grid2">' + f('Small line', 'productsPage.compare.eyebrow') + f('Heading', 'productsPage.compare.heading') + '</div>') +
+        '<div class="grid2">' + f('Small line', 'productsPage.compare.eyebrow') + f('Heading', 'productsPage.compare.heading') + '</div>' +
+        f('Heading, India store', 'productsPage.compare.headingIn', { hint: 'Leave blank to use the same heading.' })) +
+
+      card('💬', 'Price questions (India store only)',
+        '<div class="hint">Shown under the size table on /in/products, and sent to Google as FAQ data. ' + PRICE_HINT + '</div>' +
+        f('Heading', 'productsPage.priceFaqIn.heading') +
+        listEditor('productsPage.priceFaqIn.items', 'faq', p =>
+          f('Question', p + '.q') +
+          f('Answer', p + '.a', { type: 'textarea', rows: 3, hint: MD_HINT }), 'Add question')) +
 
       card('🔍', '“How to identify real saffron”',
         '<div class="grid2">' + f('Small line', 'productsPage.identify.eyebrow') + f('Heading', 'productsPage.identify.heading') + '</div>' +
@@ -1504,7 +1528,7 @@
         f('Subtitle', 'recipesPage.sub', { type: 'textarea', rows: 2 })) +
 
       card('🍲', 'Recipe collection',
-        listEditor('recipes', 'recipe', p =>
+        listEditor('recipes', 'recipe', (p, it) =>
           '<div class="grid2">' + f('Recipe name', p + '.name') + f('Time shown on card', p + '.timeLabel', { placeholder: '50 min' }) + '</div>' +
           '<div class="grid2">' + f('Cuisine label', p + '.cuisineLabel') + f('Serves label', p + '.servesLabel', { placeholder: 'Serves 4' }) + '</div>' +
           imgField('Photo', p + '.image') +
@@ -1517,7 +1541,21 @@
           '<div class="grid2">' + f('Recipe name for Google', p + '.schemaName') + f('Total time (ISO)', p + '.totalISO', { placeholder: 'PT50M', hint: 'PT15M = 15 min · PT1H30M = 1 hr 30 min.' }) + '</div>' +
           f('Keywords', p + '.keywords', { placeholder: 'kesar doodh, saffron milk, cardamom', hint: 'Comma separated. The dish name and its main ingredients. Do not stuff; a short honest list beats a long one.' }) +
           '<div class="grid2">' + f('Cuisine for Google', p + '.cuisine') + f('Yield', p + '.yield', { placeholder: '4 servings' }) + '</div>' +
-          f('Short description for Google', p + '.schemaDesc', { type: 'textarea', rows: 2 }) + '</div>',
+          f('Short description for Google', p + '.schemaDesc', { type: 'textarea', rows: 2 }) + '</div>' +
+          '<div class="subgrp"><div class="lbl">Own page (optional)</div>' +
+          f('Page address', p + '.pageSlug', { placeholder: 'kashmiri-kahwa', hint: 'Fill this in to give the recipe its own page at ' + A(siteUrl()) + '/recipes/' + (it.pageSlug ? A(it.pageSlug) : '&lt;address&gt;') + '/. The full method then moves there and the card links to it. Lowercase letters, numbers and dashes. Changing it moves a live URL.' }) +
+          '<div class="grid2">' + f('Browser-tab / Google title', p + '.pageTitle', { hint: 'Under 60 characters.' }) + f('Page heading (H1)', p + '.pageH1') + '</div>' +
+          f('Google description', p + '.pageDescription', { type: 'textarea', rows: 2, hint: 'Under 155 characters.' }) +
+          f('Introduction', p + '.pageIntro', { type: 'textarea', rows: 3, hint: MD_HINT }) +
+          '<div class="lbl" style="margin-top:10px;">Sections after the method</div>' +
+          listEditor(p + '.pageSections', 'policySection', q =>
+            f('Heading', q + '.heading') +
+            f('Text', q + '.body', { type: 'textarea', rows: 5, hint: 'Blank line = new paragraph. A line starting with <code>- </code> is a list item. ' + MD_HINT }), 'Add section') +
+          '<div class="lbl" style="margin-top:10px;">Questions</div>' +
+          listEditor(p + '.pageFaq', 'faq', q =>
+            f('Question', q + '.q') +
+            f('Answer', q + '.a', { type: 'textarea', rows: 3, hint: MD_HINT }), 'Add question') +
+          f('Products to link (ids)', p + '.pageProducts', { type: 'textarea', coerce: 'lines', rows: 3, hint: 'One product id per line, e.g. royal-mongra-2g. Names only, no prices: the page is shared by both stores.' }) + '</div>',
           'Add recipe')) +
 
       card('✨', '“Golden rule” banner (bottom of page)',
@@ -1658,9 +1696,12 @@
       pages.map(pg => card('🔎', pg[1],
         f('Browser-tab / Google title', 'seo.' + pg[0] + '.title', { hint: 'Aim for ≤ 60 characters.' }) +
         (pg[0] === 'home' || pg[0] === 'products'
-          ? f('Browser-tab / Google title, India store', 'seo.' + pg[0] + '.titleIn', { hint: 'Used on the /in/ copy of this page. Keep it different from the title above. Aim for ≤ 60 characters.' })
+          ? f('Browser-tab / Google title, India store', 'seo.' + pg[0] + '.titleIn', { hint: 'Used on the /in/ copy of this page. Keep it different from the title above. Aim for ≤ 60 characters once tokens are filled in. ' + PRICE_HINT })
           : '') +
         f('Google description', 'seo.' + pg[0] + '.description', { type: 'textarea', rows: 2, hint: 'Aim for ≤ 160 characters.' }) +
+        (pg[0] === 'home' || pg[0] === 'products'
+          ? f('Google description, India store', 'seo.' + pg[0] + '.descriptionIn', { type: 'textarea', rows: 2, hint: 'Used on the /in/ copy of this page. Leave blank to use the description above. Aim for ≤ 160 characters. ' + PRICE_HINT })
+          : '') +
         '<div class="grid2">' + f('Social-share title', 'seo.' + pg[0] + '.ogTitle') + '</div>' +
         f('Social-share description', 'seo.' + pg[0] + '.ogDescription', { type: 'textarea', rows: 2 })
       )).join('');
@@ -2063,8 +2104,10 @@
         rerender(); break;
       }
       case 'add': {
-        arr.forEach(it => { it._open = false; });
-        arr.push(KINDS[t.dataset.kind].make());
+        // An optional list (a recipe's sections, say) may not exist yet.
+        const list = arr || (setPath(S.data, listPath, []), getPath(S.data, listPath));
+        list.forEach(it => { it._open = false; });
+        list.push(KINDS[t.dataset.kind].make());
         markDirty(); rerender();
         break;
       }
@@ -2089,7 +2132,8 @@
         break;
       }
       case 'row-add': {
-        arr.push(JSON.parse(t.dataset.defaults)); markDirty(); rerender(); break;
+        const list = arr || (setPath(S.data, listPath, []), getPath(S.data, listPath));
+        list.push(JSON.parse(t.dataset.defaults)); markDirty(); rerender(); break;
       }
       case 'row-del': {
         arr.splice(idx, 1); markDirty(); rerender(); break;
@@ -2270,8 +2314,12 @@
       map['blog/' + SOKTemplates.postSlug(p) + '/index.html'] =
         function (d) { return SOKTemplates.renderPostPage(d, p); };
     });
+    (S.data.recipes || []).filter(function (r) { return r.pageSlug; }).forEach(function (r) {
+      map['recipes/' + r.pageSlug + '/index.html'] = function (d) { return SOKTemplates.renderRecipePage(d, r); };
+    });
     try {
-      let html = map[file](S.data);
+      // Price tokens filled in, as the build does (international copy).
+      let html = map[file](SOKTemplates.fillPrices(S.data));
       const base = (S.demo && location.protocol !== 'file:') ? location.href.replace(/admin\.html.*$/, '') : siteUrl() + '/';
       html = html.replace('<head>', '<head><base href="' + base + '">');
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
@@ -2302,6 +2350,15 @@
       if (ids[post.id]) return 'Blog posts → two articles share the link id “' + post.id + '”. Make them unique.';
       ids[post.id] = 1;
     }
+    const pages = {};
+    for (const r of d.recipes || []) {
+      if (!r.pageSlug) continue;
+      if (!/^[a-z0-9-]+$/.test(r.pageSlug)) return 'Recipes → “' + r.name + '”: the page address may only contain lowercase letters, numbers and dashes.';
+      if (pages[r.pageSlug]) return 'Recipes → two recipes share the page address “' + r.pageSlug + '”. Make them unique.';
+      pages[r.pageSlug] = 1;
+    }
+    // A price token that names no product, among other things, stops the build.
+    try { SOKTemplates.renderAll(d); } catch (e) { return 'The pages could not be built: ' + e.message; }
     return null;
   }
 

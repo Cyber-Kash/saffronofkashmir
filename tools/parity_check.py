@@ -59,7 +59,7 @@ def textof(path):
 def pages():
     out = [os.path.basename(p) for p in sorted(glob.glob(os.path.join(REPO, "*.html")))
            if os.path.basename(p) != "admin.html"]
-    for sub in ("products", "blog"):
+    for sub in ("products", "blog", "recipes"):
         for p in sorted(glob.glob(os.path.join(REPO, sub, "*", "index.html"))):
             out.append(os.path.relpath(p, REPO).replace("\\", "/"))
     # Single generated pages that live in their own folder. admin/ is NOT
