@@ -36,6 +36,16 @@ on:
   workflow_run:
     workflows: ["Publish content"]
     types: [completed]
+  # By hand, from the Actions tab: resend a range, for example after an engine
+  # was down or to test a change to this workflow.
+  workflow_dispatch:
+    inputs:
+      before:
+        description: "Commit before the change (empty: the parent of 'after')"
+        required: false
+      after:
+        description: "Commit that is live (empty: current main)"
+        required: false
 
 permissions:
   contents: read
@@ -51,7 +61,7 @@ env:
 jobs:
   indexnow:
     if: >-
-      github.event_name == 'push' ||
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'content')
     runs-on: ubuntu-latest
@@ -70,11 +80,18 @@ jobs:
           PUSH_AFTER: ${{ github.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           RUN_AFTER: ${{ github.event.workflow_run.head_sha }}
+          IN_BEFORE: ${{ inputs.before }}
+          IN_AFTER: ${{ inputs.after }}
         run: |
           if [ "$EVENT" = "push" ]; then
             AFTER="$PUSH_AFTER"
             BEFORE="$PUSH_BEFORE"
             HOW="github.event.before"
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
+            AFTER=$(git rev-parse --verify --quiet "${IN_AFTER:-origin/main}^{commit}") \
+              || { echo "::error::'${IN_AFTER}' is not a commit in this repository."; exit 1; }
+            BEFORE="$IN_BEFORE"
+            HOW="the 'before' input"
           else
             AFTER="$RUN_AFTER"
             BEFORE=$(gh api "repos/${GITHUB_REPOSITORY}/activity?ref=refs/heads/main&per_page=50" \
