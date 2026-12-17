@@ -246,7 +246,7 @@ details.recipe-detail summary {
 }
 details.recipe-detail summary::after { content: " ▸"; }
 details.recipe-detail[open] summary::after { content: " ▾"; }
-.recipe-detail h4 { margin: 14px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--gold-text); }
+.recipe-detail h3 { margin: 14px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--gold-text); font-family: inherit; line-height: inherit; }
 .recipe-detail ul, .recipe-detail ol { margin: 0; padding-left: 22px; font-size: 15px; }
 .recipe-detail li { margin-bottom: 6px; }
 .recipe-tip { background: #FFF7E8; border-left: 3px solid var(--gold); padding: 10px 14px; font-size: 14.5px; margin-top: 14px; border-radius: 0 6px 6px 0; }

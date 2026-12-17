@@ -114,12 +114,14 @@
     "privacyLastUpdated": "2026-08-09",
     "home": {
       "title": "Saffron of Kashmir | Buy Pure Mongra Saffron from Pampore",
+      "titleIn": "Saffron of Kashmir India | Buy Mongra Kesar from Pampore",
       "description": "Buy authentic Kashmiri Mongra saffron direct from Pampore. Lab tested to ISO 3632 Category I, NABL-accredited lab report. Order online, from AED 65.",
       "ogTitle": "Saffron of Kashmir | Pure Mongra Saffron from Pampore",
       "ogDescription": "Authentic Kashmiri Mongra saffron, grown and packed in Pampore. Lab tested to ISO 3632 Category I. Order online or on WhatsApp."
     },
     "products": {
       "title": "Mongra Saffron, Honey, Oil & Kahwa | Saffron of Kashmir",
+      "titleIn": "Mongra Kesar, Honey, Oil & Kahwa | Saffron of Kashmir India",
       "description": "Shop Kashmiri Mongra saffron tins (2g AED 65, 5g AED 160, 10g AED 300), saffron honey, saffron oil & Kahwa blend. Lab tested to ISO 3632 Category I.",
       "ogTitle": "Products - Pure Mongra Saffron | Saffron of Kashmir",
       "ogDescription": "Mongra saffron tins, saffron honey, saffron oil, and Kashmiri Kahwa blend. Lab tested to ISO 3632 Category I. Grown and packed in Pampore."
@@ -773,6 +775,7 @@
       "dateISO": "2025-02-10",
       "dateDisplay": "February 10, 2025",
       "title": "The Saffron Fields of Pampore: A Centuries-Old Legacy",
+      "metaTitle": "Pampore Saffron Fields: A Centuries-Old Legacy",
       "related": [
         "arithmetic-of-origin",
         "gi-635",
@@ -1010,6 +1013,7 @@
       "dateISO": "2025-04-01",
       "dateDisplay": "April 1, 2025",
       "title": "Using Kashmiri Saffron in Arabic Cuisine",
+      "metaTitle": "Using Kashmiri Saffron in Arabic Cuisine",
       "related": [
         "how-much-to-use",
         "storing-saffron",

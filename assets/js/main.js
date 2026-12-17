@@ -738,7 +738,7 @@
       }
       win.document.write('<html><head><title>Recipe | Saffron of Kashmir</title>' +
         '<style>body{font-family:Georgia,serif;max-width:640px;margin:24px auto;padding:0 16px;color:#222;line-height:1.6}' +
-        'img,button,.btn,.print-btn,summary{display:none}h4{text-transform:uppercase;font-size:13px;letter-spacing:.06em;color:#A8842F}</style>' +
+        'img,button,.btn,.print-btn,summary{display:none}h3,h4{text-transform:uppercase;font-size:13px;letter-spacing:.06em;color:#A8842F}</style>' +
         '</head><body>' + clone.innerHTML + '</body></html>');
       win.document.close();
       win.focus();

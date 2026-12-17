@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = 'ebc726bcec44';
+  var BUILD_ID = '74e2c1e44a2d';
 
   /* ---------- helpers ---------- */
 
@@ -797,6 +797,16 @@
 
   /* ---------- shared page chrome ---------- */
 
+  /* An India twin needs its own <title>, or the pair reads as duplicate
+     titles. seo.<page>.titleIn is used when set (home and products, editable
+     in the admin); otherwise the brand name in the title gains " India".
+     International pages are unchanged. */
+  function storeTitle(b, s) {
+    if (!isIn(b)) return s.title;
+    if (s.titleIn) return s.titleIn;
+    return s.title.indexOf(b.name) !== -1 ? s.title.replace(b.name, b.name + ' India') : s.title + ' | India';
+  }
+
   function head(data, page, opts) {
     const b = data.brand, s = page.seo || data.seo[page.seoKey];
     const url = page.url || (b.siteUrl + pageUrl(page.file));
@@ -804,7 +814,7 @@
     let out = '<!DOCTYPE html>\n<html lang="en" dir="ltr">\n<head>\n' +
       '  <meta charset="UTF-8">\n' +
       '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
-      '  <title>' + esc(s.title) + '</title>\n' +
+      '  <title>' + esc(storeTitle(b, s)) + '</title>\n' +
       '  <meta name="description" content="' + esc(s.description) + '">\n' +
       '  <meta name="robots" content="' + esc(page.robots || 'index, follow') + '">\n' +
       '  <link rel="canonical" href="' + esc(url) + '">\n' +
@@ -1361,7 +1371,9 @@
       '\n  <section style="padding-top:24px;">\n    <div class="container">\n' +
       '      <h1>' + esc(pp.h1) + '</h1>\n' +
       '      <p class="section-sub">' + esc(pp.sub) + '</p>\n\n' +
-      filterBtns + '\n      <div class="grid-3" id="products-grid">\n' + cards + '\n      </div>\n' +
+      // Hidden heading so the h3 product cards sit under an h2, not straight
+      // under the h1. The cards stay h3: main.js reads them for GA4.
+      filterBtns + '\n      <h2 class="sr-only">' + esc(pp.allLabel) + '</h2>\n      <div class="grid-3" id="products-grid">\n' + cards + '\n      </div>\n' +
       filterEmpty('#products-grid', pp.allLabel) +
       '    </div>\n  </section>\n' +
       compare + identify + delivery + '</main>\n\n' +
@@ -1460,8 +1472,10 @@
     var url = productUrl(b, p);
     var seo = {
       // Saffron tins carry the words people search for (run guide P2-10).
+      // The India twin leads with Kesar, the word searched in India, and stays
+      // within 60 characters once head() adds " India" to the brand.
       title: (p.category === 'saffron'
-        ? 'Kashmiri Mongra Saffron (Kesar) ' + p.size + ' Tin'
+        ? (isIn(p) ? 'Kashmiri Mongra Kesar ' : 'Kashmiri Mongra Saffron (Kesar) ') + p.size + ' Tin'
         : 'Buy ' + pv.schemaName) + ' | ' + b.name,
       description: (p.descBody || pv.schemaDesc) + ' From ' + moneyText(pv, pv.price) + (orderFormOn(data) ? '. Order online or on WhatsApp.' : '. Order on WhatsApp.'),
       ogTitle: pv.schemaName + ' | ' + b.name,
@@ -1597,9 +1611,9 @@
         '            <p>' + esc(r.cardDesc) + '</p>\n' +
         '            <details class="recipe-detail">\n' +
         '              <summary>View full recipe</summary>\n' +
-        '              <h4>Ingredients</h4>\n              <ul>\n' +
+        '              <h3>Ingredients</h3>\n              <ul>\n' +
         r.ingredients.map(function (x) { return '                <li>' + inlineMd(b, x) + '</li>'; }).join('\n') +
-        '\n              </ul>\n              <h4>Method</h4>\n              <ol>\n' +
+        '\n              </ul>\n              <h3>Method</h3>\n              <ol>\n' +
         r.steps.map(function (x, i) {
           // id matches the HowToStep url in the Recipe JSON-LD above.
           return '                <li id="' + esc(stepAnchor(r, i)) + '">' + inlineMd(b, x) + '</li>';
@@ -1729,7 +1743,10 @@
     var priceHtml = pv
       ? '<span data-price="' + esc(pv.price) + '">AED ' + esc(pv.price) + '</span> <span>/ ' + esc(pv.size) + ' tin</span>'
       : 'AED ' + esc(sb.priceAmount) + ' <span>' + esc(sb.priceUnit) + '</span>';
+    // Hidden h2 so the sidebar's h3s never follow the h1 directly on a post
+    // with no subheadings. The h3s stay: main.js reads them for GA4.
     return '        <aside class="sidebar" aria-label="Blog sidebar">\n' +
+      '          <h2 class="sr-only">More from ' + esc(b.name) + '</h2>\n' +
       '          <div class="card">\n' +
       '            <h3>' + esc(sb.orderHeading) + '</h3>\n' +
       '            <p style="color:var(--muted);font-size:15px;margin:8px 0 4px;">' + esc(sb.orderText) + '</p>\n' +
