@@ -202,7 +202,7 @@
       <a href="/in/#contact">Contact</a>
       <a href="/products/heritage-reserve-10g/" data-store-switch="intl">International store</a>
     </div>
-    <a class="btn btn-primary nav-cta-desktop" href="/order/?ship=IN" data-order-pos="nav">Order Now</a>
+    <a class="cart-btn" href="/order/?ship=IN" data-cart-open data-order-pos="nav" aria-label="Cart"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5.5 8h13l-1.2 12H6.7L5.5 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8V7a3 3 0 0 1 6 0v1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="cart-label">Cart</span><span class="cart-count" data-cart-count hidden>0</span></a>
   </nav>
 </header>
 
@@ -228,7 +228,7 @@
         <p class="pd-desc">Pure Kashmiri Mongra saffron. Best per-gram value. Lab tested to ISO 3632 Category I.</p>
         <p class="harvest-report">The 2026 harvest lab report is available on request.</p>
         <div class="p-price"><span>₹4,500</span> <span class="unit">/ tin</span></div>
-        <div class="buy-actions"><a class="btn btn-primary" href="/order/?product=heritage-reserve-10g&amp;ship=IN" data-order-product="heritage-reserve-10g" data-order-pos="detail">Order now</a><a class="wa-ask" href="https://wa.me/917006603060?text=Hi!%20I%20have%20a%20question%20about%20the%20Heritage%20Reserve%2010g." data-wa-in="https://wa.me/917006603060?text=Hi!%20I%20have%20a%20question%20about%20the%20Heritage%20Reserve%2010g." data-wa-ae="https://wa.me/917006603060?text=Hi!%20I%20have%20a%20question%20about%20the%20Heritage%20Reserve%2010g." data-wa-pos="detail-ask" data-wa-product="heritage-reserve-10g" target="_blank" rel="noopener">Questions? Ask on WhatsApp</a></div>
+        <div class="buy-actions buy-box"><div class="buy-row"><div class="qty" data-qty hidden><button type="button" class="qty-step" data-qty-step="-1" aria-label="One less">&minus;</button><input class="qty-input" type="number" inputmode="numeric" min="1" max="20" step="1" value="1" aria-label="Quantity" data-qty-input><button type="button" class="qty-step" data-qty-step="1" aria-label="One more">+</button></div><a class="btn btn-outline" href="/order/?product=heritage-reserve-10g&amp;ship=IN" data-cart-add="heritage-reserve-10g" data-order-product="heritage-reserve-10g" data-order-pos="detail">Add to cart</a></div><a class="btn btn-primary buy-now" href="/order/?product=heritage-reserve-10g&amp;ship=IN" data-cart-buy="heritage-reserve-10g" data-order-product="heritage-reserve-10g" data-order-pos="detail-buy">Buy now</a><a class="wa-ask" href="https://wa.me/917006603060?text=Hi!%20I%20have%20a%20question%20about%20the%20Heritage%20Reserve%2010g." data-wa-in="https://wa.me/917006603060?text=Hi!%20I%20have%20a%20question%20about%20the%20Heritage%20Reserve%2010g." data-wa-ae="https://wa.me/917006603060?text=Hi!%20I%20have%20a%20question%20about%20the%20Heritage%20Reserve%2010g." data-wa-pos="detail-ask" data-wa-product="heritage-reserve-10g" target="_blank" rel="noopener">Questions? Ask on WhatsApp</a></div>
         <div class="pd-specs">
           <h2>Details</h2>
           <dl class="spec-list">
@@ -337,5 +337,7 @@
 <button class="back-top" aria-label="Back to top">↑</button>
 
 <script src="/assets/js/main.js" defer></script>
+<script type="application/json" id="sok-catalog">{"v":1,"maxQty":20,"products":[{"id":"royal-mongra-2g","name":"Royal Mongra 2g","img":"/2gm-1.webp","aed":65,"inr":1000,"status":"available"},{"id":"collectors-tin-5g","name":"Collector's Tin 5g","img":"/5gm-1.webp","aed":160,"inr":2400,"status":"available"},{"id":"heritage-reserve-10g","name":"Heritage Reserve 10g","img":"/10gm-1.webp","aed":300,"inr":4500,"status":"available"},{"id":"saffron-honey-500ml","name":"Saffron Honey 500ml","img":"/honey-sidr-1.webp","aed":74,"inr":1150,"status":"coming_soon"},{"id":"saffron-oil-15ml","name":"Saffron Oil 15ml","img":"/saffronoil-1.webp","aed":110,"inr":1700,"status":"coming_soon"},{"id":"kashmiri-kahwa-blend-100g","name":"Kashmiri Kahwa Blend 100g","img":"/kashmirkehwa-1.webp","aed":85,"inr":1350,"status":"out_of_stock"}]}</script>
+<script src="/assets/js/cart.js?v=1" defer></script>
 </body>
 </html>

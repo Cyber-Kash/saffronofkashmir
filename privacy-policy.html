@@ -75,7 +75,7 @@
       <option value="QAR" data-rate="0.991" data-symbol="QAR" data-decimals="2" data-markup="0">QAR</option>
       <option value="OMR" data-rate="0.1048" data-symbol="OMR" data-decimals="3" data-markup="0">OMR</option>
     </select>
-    <a class="btn btn-primary nav-cta-desktop" href="/order/" data-order-pos="nav">Order Now</a>
+    <a class="cart-btn" href="/order/" data-cart-open data-order-pos="nav" aria-label="Cart"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5.5 8h13l-1.2 12H6.7L5.5 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8V7a3 3 0 0 1 6 0v1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="cart-label">Cart</span><span class="cart-count" data-cart-count hidden>0</span></a>
   </nav>
 </header>
 
@@ -106,7 +106,7 @@
 
       <h2>What we collect</h2>
       <p><strong>When you order.</strong> Your name, mobile number, email address and delivery address. The order form asks for the address in parts (building, street, area, city, state or emirate, postal code) because couriers need it that way. You can send these on WhatsApp or through the order form on this site. We need them to send you saffron, and the email address to send your invoice. WhatsApp is operated by Meta and your messages are governed by their own privacy terms as well as this one. Orders and enquiries you send us on WhatsApp or by phone are recorded in the same place as the order form, so we keep one record for each customer, with the date you first contacted us.</p>
-      <p>The order form also records the product and quantity, how you want us to contact you, any notes you add, the time you ticked the consent box, and the order reference codes described below. It is stored on Cloudflare's database service and only our order team can see it, on a page that needs a sign-in. It also records the IP address the form was sent from, and the city, country, time zone and internet provider that Cloudflare reads from it. We use these, with the visit history described below, to check that an order is genuine before we prepare it. The IP address is deleted automatically after 90 days, and only the owner of the business can see it. On the order page, Cloudflare Turnstile runs a check in your browser to tell people from bots, under Cloudflare's own privacy terms.</p>
+      <p>The order form also records the products and quantities, how you want us to contact you, any notes you add, the time you ticked the consent box, and the order reference codes described below. It is stored on Cloudflare's database service and only our order team can see it, on a page that needs a sign-in. It also records the IP address the form was sent from, and the city, country, time zone and internet provider that Cloudflare reads from it. We use these, with the visit history described below, to check that an order is genuine before we prepare it. The IP address is deleted automatically after 90 days, and only the owner of the business can see it. On the order page, Cloudflare Turnstile runs a check in your browser to tell people from bots, under Cloudflare's own privacy terms.</p>
       <p><strong>When you subscribe.</strong> Your email address, if you sign up for our discount offer. Held by Mailchimp. If you tick the box on the order form to hear about news and offers, we record that yes, with the date, on your customer record, and may contact you by email or WhatsApp. The box is never ticked for you.</p>
       <p><strong>When you browse.</strong> Your approximate country, which Cloudflare, our host, reads from your connection. We use it to show prices in your currency, route you to the right WhatsApp number, and show the cookie banner where it applies. No other company is asked. Plus the usual analytics on which pages you visit, how you arrived, and what device you use.</p>
       <p>This site also keeps a short visit history in your browser: when you first and last visited, how many visits and pages, which product pages you opened, the page you first landed on, and the kind of device and its language setting. It stays in your browser and is sent to us only if you send the order form, as part of your order. If you visit from the EU, the EEA, the UK or Switzerland, it starts only after you choose Accept in the banner, and Decline deletes it. If your browser sends a Global Privacy Control signal, it does not run at all.</p>
@@ -133,6 +133,8 @@
       <p>Browser storage that does a similar job, set by this site:</p>
       <ul>
         <li><code>sok_currency</code> and <code>sok_country</code>: your currency and region</li>
+        <li><code>sok_store</code>: which store you chose, India or international</li>
+        <li><code>sok_cart</code>: the products and quantities in your cart. It stays in this browser and is cleared when you place the order</li>
         <li><code>sok_overlay_seen</code> and <code>sok_overlay_done</code>: whether you have seen the discount popup</li>
         <li><code>sok_consent</code>: your answer to the cookie banner</li>
         <li><code>sok_journey</code>: the visit history described above, sent to us only with an order</li>
@@ -238,5 +240,7 @@
 <button class="back-top" aria-label="Back to top">↑</button>
 
 <script src="/assets/js/main.js" defer></script>
+<script type="application/json" id="sok-catalog">{"v":1,"maxQty":20,"products":[{"id":"royal-mongra-2g","name":"Royal Mongra 2g","img":"/2gm-1.webp","aed":65,"inr":1000,"status":"available"},{"id":"collectors-tin-5g","name":"Collector's Tin 5g","img":"/5gm-1.webp","aed":160,"inr":2400,"status":"available"},{"id":"heritage-reserve-10g","name":"Heritage Reserve 10g","img":"/10gm-1.webp","aed":300,"inr":4500,"status":"available"},{"id":"saffron-honey-500ml","name":"Saffron Honey 500ml","img":"/honey-sidr-1.webp","aed":74,"inr":1150,"status":"coming_soon"},{"id":"saffron-oil-15ml","name":"Saffron Oil 15ml","img":"/saffronoil-1.webp","aed":110,"inr":1700,"status":"coming_soon"},{"id":"kashmiri-kahwa-blend-100g","name":"Kashmiri Kahwa Blend 100g","img":"/kashmirkehwa-1.webp","aed":85,"inr":1350,"status":"out_of_stock"}]}</script>
+<script src="/assets/js/cart.js?v=1" defer></script>
 </body>
 </html>

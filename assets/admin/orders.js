@@ -89,8 +89,12 @@
     try { return currency + ' ' + n.toLocaleString('en', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
     catch (e) { return currency + ' ' + n; }
   }
-  function total(o) { return money(o.unit_price * o.quantity, o.currency); }
-  function item(o) { return o.quantity + ' x ' + (S.products[o.product] || o.product); }
+  // The Worker sends every order as lines and a total (present() in
+  // worker/customers.js); the fallbacks only cover a page older than that.
+  function lines(o) { return o.lines && o.lines.length ? o.lines : [{ product: o.product, quantity: o.quantity, unit_price: o.unit_price }]; }
+  function total(o) { return money(typeof o.total === 'number' ? o.total : o.unit_price * o.quantity, o.currency); }
+  function lineText(l) { return l.quantity + ' x ' + (S.products[l.product] || l.product); }
+  function item(o) { return lines(o).map(lineText).join(', '); }
   function first(name) { return String(name || '').trim().split(/\s+/)[0] || 'there'; }
   function country(o) { return o.country === 'OTHER' ? (o.country_other || 'Other') : o.country; }
   function payKey(o) {
@@ -486,8 +490,8 @@
     return 'https://wa.me/' + String(o.phone).replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(text);
   }
   function waTexts(o) {
-    var name = first(o.name), prod = S.products[o.product] || o.product;
-    var out = [['Order received', 'Hi ' + name + ', this is Saffron of Kashmir. We have your order ' + o.id + ': ' + o.quantity + ' x ' + prod +
+    var name = first(o.name);
+    var out = [['Order received', 'Hi ' + name + ', this is Saffron of Kashmir. We have your order ' + o.id + ': ' + item(o) +
       ', ' + total(o) + ' plus delivery. Please confirm your delivery address and how you would like to pay.']];
     if (o.payment_status === 'paid') out.push(['Payment received', 'Hi ' + name + ', we have received your payment for order ' + o.id +
       '. We will send you the tracking number as soon as it ships.']);
@@ -565,8 +569,16 @@
 
     // order
     var kv2 = h('dl', { class: 'kv' });
-    add(kv2, [h('dt', { text: 'Item' }), h('dd', { text: item(o) })]);
-    add(kv2, [h('dt', { text: 'Estimate' }), h('dd', { text: total(o) + ' (' + money(o.unit_price, o.currency) + ' each), plus delivery' })]);
+    var ls = lines(o);
+    if (ls.length === 1) {
+      add(kv2, [h('dt', { text: 'Item' }), h('dd', { text: item(o) })]);
+      add(kv2, [h('dt', { text: 'Estimate' }), h('dd', { text: total(o) + ' (' + money(ls[0].unit_price, o.currency) + ' each), plus delivery' })]);
+    } else {
+      add(kv2, [h('dt', { text: 'Items' }), h('dd', null, h('ul', { class: 'lines' }, ls.map(function (l) {
+        return h('li', { text: lineText(l) + ', ' + money(l.unit_price, o.currency) + ' each' });
+      })))]);
+      add(kv2, [h('dt', { text: 'Estimate' }), h('dd', { text: total(o) + ' for ' + ls.length + ' items, plus delivery' })]);
+    }
     if (o.source === 'web') add(kv2, [h('dt', { text: 'Email alert' }), h('dd', null, alertText(o))]);
     if (o.ref_first || o.ref_last) add(kv2, [h('dt', { text: 'Came from' }), h('dd', { text: [o.ref_first, o.ref_last && o.ref_last !== o.ref_first ? 'last ' + o.ref_last : ''].filter(Boolean).join(', ') })]);
     add(body, h('div', { class: 'box' }, h('h3', { text: 'Order' }), kv2));

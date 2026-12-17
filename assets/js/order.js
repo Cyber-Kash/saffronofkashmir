@@ -1,9 +1,10 @@
-/* Saffron of Kashmir: the order form at /order/ (run guide P2-09).
+/* Saffron of Kashmir: the checkout at /order/ (run guide P2-09).
 
-   Loaded on that page only, after main.js, whose hooks it uses:
-   window.sokRef (first and last touch refs), window.sokGeo (country) and
-   window.sokReprice (currency conversion). The Worker's POST /api/order
-   checks every field again and sets the price; nothing here is trusted. */
+   Loaded on that page only, after main.js and cart.js, whose hooks it uses:
+   window.sokCart (the cart), window.sokRef (first and last touch refs),
+   window.sokGeo (country) and window.sokReprice (currency conversion). The
+   Worker's POST /api/order checks every field and line again and sets the
+   prices; nothing here is trusted. */
 (function () {
   'use strict';
 
@@ -12,8 +13,11 @@
   var done = document.getElementById('sok-order-done');
   var alertBox = document.getElementById('of-alert');
   var submit = form.querySelector('.of-submit');
-  var estimateWrap = form.querySelector('.of-estimate');
   var estimate = document.getElementById('of-estimate');
+  var cart = window.sokCart || null;
+  var linesBox = document.getElementById('of-lines');
+  var totalsBox = document.getElementById('of-totals');
+  var summary = document.getElementById('co-summary');
 
   function el(id) { return document.getElementById('of-' + id); }
   function fieldBox(name) { return form.querySelector('[data-field="' + name + '"]'); }
@@ -46,13 +50,20 @@
     return a ? '<a href="' + a.getAttribute('href') + '" target="_blank" rel="noopener" data-wa-pos="order-error">' + text + '</a>' : text;
   }
 
-  // Preselect the product from ?product=<id>, as the product pages link it.
+  // ?product=<id>, from a link made before the cart or opened without
+  // cart.js: that product goes into the cart once, unless it is there
+  // already, and leaves the address so a reload does not add it again.
   try {
-    var want = new URLSearchParams(location.search).get('product');
-    if (want && el('product').querySelector('option[value="' + want.replace(/[^a-z0-9-]/gi, '') + '"]')) {
-      el('product').value = want;
+    var params = new URLSearchParams(location.search);
+    var want = (params.get('product') || '').replace(/[^a-z0-9-]/gi, '');
+    if (want && cart) {
+      var have = cart.lines().some(function (l) { return l.id === want; });
+      if (!have) cart.add(want, 1);
+      params.delete('product');
+      var qs = params.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
     }
-  } catch (e) { /* old browser: the visitor picks it */ }
+  } catch (e) { /* old browser: the cart is as it was */ }
 
   // Prefill the country: ?ship=IN from the India store's product pages wins,
   // then the country main.js already worked out, when it is one we list.
@@ -90,48 +101,65 @@
     }
   }
 
-  function qty() {
-    var n = parseInt(el('quantity').value, 10);
-    return isNaN(n) ? 0 : n;
+  // The summary beside the form: the cart's lines, priced for the delivery
+  // country as the Worker will price them. India in rupees by the India
+  // rule; everywhere else AED, converted by main.js to the header currency.
+  function india() {
+    var c = el('country').value;
+    return c ? c === 'IN' : (cart ? cart.store() === 'in' : false);
   }
 
-  function syncEstimate() {
-    var opt = el('product').selectedOptions && el('product').selectedOptions[0];
-    var q = qty();
-    var max = parseInt(el('quantity').max, 10) || 20;
-    if (!opt || !opt.value || q < 1 || q > max) { show(estimateWrap, false); return; }
-    var unit = parseFloat(opt.getAttribute('data-unit-price'));
-    var inr = parseFloat(opt.getAttribute('data-unit-inr'));
-    // Delivery in India is priced in rupees by the India rule, as the Worker
-    // prices it. Without data-price, main.js leaves the figure alone.
-    if (el('country').value === 'IN' && !isNaN(inr)) {
-      estimate.removeAttribute('data-price');
-      estimate.removeAttribute('data-price-inr');
-      estimate.textContent = fmt(inr * q, 'INR');
-      show(estimateWrap, true);
+  function renderSummary() {
+    while (linesBox.firstChild) linesBox.removeChild(linesBox.firstChild);
+    if (!cart) {
+      linesBox.appendChild(Object.assign(document.createElement('p'), { className: 'co-empty',
+        textContent: 'Your cart could not load. Reload the page, or use the WhatsApp link below.' }));
+      totalsBox.hidden = true;
       return;
     }
-    estimate.setAttribute('data-price', String(Math.round(unit * q * 1000) / 1000));
-    estimate.removeAttribute('data-price-inr');
-    estimate.textContent = 'AED ' + (Math.round(unit * q * 100) / 100);
-    if (window.sokReprice) window.sokReprice();
-    show(estimateWrap, true);
+    var list = cart.lines(), inr = india();
+    if (!list.length) {
+      var p = document.createElement('p');
+      p.className = 'co-empty';
+      p.appendChild(document.createTextNode('Your cart is empty. '));
+      var a = document.createElement('a');
+      a.href = cart.productsHref();
+      a.textContent = 'Choose your saffron';
+      p.appendChild(a);
+      p.appendChild(document.createTextNode(' first.'));
+      linesBox.appendChild(p);
+      totalsBox.hidden = true;
+      return;
+    }
+    var ul = document.createElement('ul');
+    ul.className = 'cart-lines';
+    list.forEach(function (l) { ul.appendChild(cart.lineRow(l, inr)); });
+    linesBox.appendChild(ul);
+    var t = cart.totals(list, inr);
+    while (estimate.firstChild) estimate.removeChild(estimate.firstChild);
+    estimate.appendChild(cart.priceEl(t.aed, t.inr, inr));
+    totalsBox.hidden = false;
+    setError('items', '');
+    if (!inr && window.sokReprice) window.sokReprice();
   }
 
-  el('country').addEventListener('change', function () { syncFields(); syncEstimate(); });
-  el('product').addEventListener('change', syncEstimate);
-  el('quantity').addEventListener('input', syncEstimate);
+  el('country').addEventListener('change', function () { syncFields(); renderSummary(); });
   var curr = document.getElementById('sok-curr');
-  if (curr) curr.addEventListener('change', function () { setTimeout(syncEstimate, 0); });
+  if (curr) curr.addEventListener('change', function () { setTimeout(renderSummary, 0); });
+  if (cart) cart.onChange(renderSummary);
   syncFields();
-  syncEstimate();
+  renderSummary();
+
+  // GA4's checkout step, once, with product ids and quantities only.
+  if (cart && cart.lines().length && typeof window.gtag === 'function') {
+    window.gtag('event', 'begin_checkout', { items: cart.lines().map(function (l) { return { item_id: l.id, quantity: l.q }; }) });
+  }
 
   // Quick checks before sending, mirroring the Worker's. The Worker's answer
   // is the one that counts; these only save a round trip.
   function localErrors(v) {
     var e = {};
-    if (!v.product) e.product = 'Choose a product.';
-    if (!(v.quantity >= 1 && v.quantity <= (parseInt(el('quantity').max, 10) || 20))) e.quantity = 'Choose a quantity from 1 to ' + (el('quantity').max || 20) + '.';
+    if (!v.items.length) e.items = 'Your cart is empty. Add a product first.';
     if (v.name.length < 2) e.name = 'Enter your full name.';
     var ph = v.phone.replace(/[\s().-]/g, '').replace(/^00/, '+');
     if (!/^\+[1-9][0-9]{7,14}$/.test(ph)) e.phone = 'Enter your mobile number with the country code, for example +971 50 123 4567.';
@@ -152,8 +180,7 @@
   function values() {
     var tokenField = form.querySelector('[name="cf-turnstile-response"]');
     return {
-      product: el('product').value,
-      quantity: qty(),
+      items: cart ? cart.lines().map(function (l) { return { product: l.id, quantity: l.q }; }) : [],
       name: el('name').value.trim(),
       phone: el('phone').value.trim(),
       email: el('email').value.trim(),
@@ -184,9 +211,9 @@
     var first = null;
     Object.keys(errors).forEach(function (k) {
       setError(k, errors[k]);
-      if (!first) first = el(k) || (k === 'contact_pref' ? form.querySelector('input[name="contact_pref"]') : null);
+      if (!first) first = k === 'items' ? summary : el(k) || (k === 'contact_pref' ? form.querySelector('input[name="contact_pref"]') : null);
     });
-    showAlert('Please check the fields marked below.');
+    showAlert(errors.items && Object.keys(errors).length === 1 ? 'Please check your cart.' : 'Please check the fields marked below.');
     if (first && first.focus) first.focus();
   }
 
@@ -204,10 +231,10 @@
   }
 
   function track(v, res) {
+    var items = res.items || [];
     var payload = {
       method: 'order_form',
-      product: v.product,
-      quantity: v.quantity,
+      items: items.map(function (l) { return { item_id: l.product, quantity: l.quantity, price: l.unit_price }; }),
       currency: res.currency,
       value: res.total
     };
@@ -217,17 +244,22 @@
       // Meta only where the Pixel is running, which in the consent regions
       // means after Accept. No name, phone, email or address goes to either.
       if (typeof window.fbq === 'function' && window.sokPixelOn && window.sokPixelOn()) {
-        window.fbq('track', 'Lead', { content_name: v.product, value: res.total, currency: res.currency });
+        window.fbq('track', 'Lead', { content_ids: items.map(function (l) { return l.product; }), value: res.total, currency: res.currency });
       }
     };
     if (window.sokGeo) window.sokGeo().then(send, function () { send(''); });
     else send('');
   }
 
+  function itemsText(res) {
+    var items = res.items && res.items.length ? res.items : [{ quantity: res.quantity, name: res.product }];
+    return items.map(function (l) { return l.quantity + ' x ' + l.name; }).join(', ');
+  }
+
   function showDone(v, res) {
     document.getElementById('of-done-id').textContent = res.id;
     document.getElementById('of-done-total').textContent =
-      res.quantity + ' x ' + res.product + '. Estimate ' + fmt(res.total, res.currency) + ', plus delivery.';
+      itemsText(res) + '. Estimate ' + fmt(res.total, res.currency) + ', plus delivery.';
     // The WhatsApp button carries the order, so the team can find it in the
     // console by its ID. Only the ID, the item and the estimate: the address
     // stays in the console and out of the link. It goes to the line for the
@@ -236,13 +268,16 @@
     // swap it back.
     var wa = document.getElementById('of-done-wa');
     var line = wa.getAttribute(v.country === 'IN' ? 'data-wa-in' : 'data-wa-ae') || wa.getAttribute('href') || '';
-    var msg = 'Hi! I just placed order ' + res.id + ' on the website: ' + res.quantity + ' x ' + res.product +
+    var msg = 'Hi! I just placed order ' + res.id + ' on the website: ' + itemsText(res) +
       ', estimate ' + fmt(res.total, res.currency) + ' plus delivery.';
     var url = line.split('?')[0] + '?text=' + encodeURIComponent(msg);
     ['href', 'data-wa-in', 'data-wa-ae'].forEach(function (attr) { wa.setAttribute(attr, url); });
     form.hidden = true;
     var alt = form.parentNode.querySelector('.of-alt');
     if (alt) alt.hidden = true;
+    // The order is in: the cart starts empty, and the summary goes with it.
+    if (cart) cart.clear();
+    if (summary) summary.hidden = true;
     done.hidden = false;
     done.focus();
     window.scrollTo({ top: done.getBoundingClientRect().top + window.scrollY - 90 });
@@ -293,7 +328,7 @@
     }).then(function () {
       sending = false;
       submit.disabled = false;
-      submit.textContent = 'Send order';
+      submit.textContent = 'Place order';
     });
   });
 })();

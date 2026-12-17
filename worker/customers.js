@@ -9,7 +9,7 @@
    from the console in chunks of 50 rows. */
 
 import site from '../data/site-data.json' with { type: 'json' };
-import { json, text, readJson, productName, unitPrice, newOrderId } from './orders.js';
+import { json, text, readJson, productName, unitPrice, newOrderId, orderLines, orderTotal } from './orders.js';
 
 const DIAL = { IN: '91', AE: '971', SA: '966', QA: '974', OM: '968', KW: '965', BH: '973' };
 const CHANNELS = ['web', 'whatsapp', 'phone', 'instagram', 'other'];
@@ -185,7 +185,7 @@ export function trustScore(o, ctx) {
     if (j.visits >= 2) add(10, 'Visited ' + j.visits + ' times before ordering');
     const t = Date.parse(o.created_at), f = j.first ? Date.parse(j.first) : NaN;
     if (t - f >= DAY) add(5, 'First visit ' + Math.floor((t - f) / DAY) + ' days before ordering');
-    if (j.products && j.products[o.product]) add(5, 'Opened the page of the product ordered');
+    if (j.products && orderLines(o).some(function (l) { return j.products[l.product]; })) add(5, 'Opened the page of the product ordered');
   }
   const ship = o.country === 'OTHER' ? null : o.country;
   if (o.net_country && ship) {
@@ -229,6 +229,11 @@ export function scoreOrders(orders) {
 export function present(o, role) {
   const out = Object.assign({}, o);
   out.journey = parseJourney(o);
+  // Every order as lines and a total, cart or not, so the console never
+  // has to know which kind it is.
+  out.lines = orderLines(o);
+  out.total = orderTotal(o);
+  delete out.items;
   if (role !== 'owner') delete out.ip;
   return out;
 }
@@ -237,8 +242,8 @@ export function present(o, role) {
 
 const CUSTOMER_SELECT =
   'SELECT c.*, COUNT(o.id) AS orders, ' +
-  'SUM(CASE WHEN o.currency = \'AED\' AND o.status NOT IN (\'cancelled\', \'returned\') THEN o.unit_price * o.quantity ELSE 0 END) AS value_aed, ' +
-  'SUM(CASE WHEN o.currency = \'INR\' AND o.status NOT IN (\'cancelled\', \'returned\') THEN o.unit_price * o.quantity ELSE 0 END) AS value_inr, ' +
+  'SUM(CASE WHEN o.currency = \'AED\' AND o.status NOT IN (\'cancelled\', \'returned\') THEN COALESCE(o.total, o.unit_price * o.quantity) ELSE 0 END) AS value_aed, ' +
+  'SUM(CASE WHEN o.currency = \'INR\' AND o.status NOT IN (\'cancelled\', \'returned\') THEN COALESCE(o.total, o.unit_price * o.quantity) ELSE 0 END) AS value_inr, ' +
   'SUM(CASE WHEN o.status IN (\'new\', \'contacted\', \'confirmed\', \'packed\', \'on_hold\') THEN 1 ELSE 0 END) AS open_orders, ' +
   'SUM(CASE WHEN o.status = \'delivered\' THEN 1 ELSE 0 END) AS delivered, ' +
   'MAX(o.created_at) AS last_order ' +
@@ -555,6 +560,29 @@ export function sourceOf(o) {
   return SOURCE_NAMES[code] || 'Website, source not recorded';
 }
 
+// One row per product: the orders that included it, the units, and the
+// value of its own lines, so a cart of two tins counts once for each.
+function productGroups(orders, names, viewed) {
+  const m = {};
+  orders.forEach(function (o) {
+    const live = o.status !== 'cancelled' && o.status !== 'returned';
+    const counted = {};
+    orderLines(o).forEach(function (l) {
+      const key = names[l.product] || l.product || 'Unknown';
+      const g = m[key] = m[key] || { key: key, id: l.product, orders: 0, units: 0, aed: 0, inr: 0 };
+      if (!counted[key]) { g.orders += 1; counted[key] = true; }
+      g.units += l.quantity;
+      if (live) { if (o.currency === 'INR') g.inr += l.unit_price * l.quantity; else g.aed += l.unit_price * l.quantity; }
+    });
+  });
+  return Object.keys(m).map(function (k) {
+    const g = m[k];
+    g.viewed_by_buyers = viewed[g.id] || 0;
+    delete g.id;
+    return g;
+  }).sort(function (a, b) { return b.orders - a.orders; });
+}
+
 export async function analytics(env, now) {
   await linkUnlinked(env);
   const db = env.ORDERS;
@@ -563,7 +591,7 @@ export async function analytics(env, now) {
   const orders = scoreOrders(res.results || []);
   const cust = await db.prepare('SELECT COUNT(*) AS n, SUM(CASE WHEN marketing = \'yes\' THEN 1 ELSE 0 END) AS yes FROM customers').first();
   const live = orders.filter(function (o) { return o.status !== 'cancelled' && o.status !== 'returned'; });
-  const value = function (o) { return o.unit_price * o.quantity; };
+  const value = orderTotal;
 
   // Last 12 weeks, oldest first, India and international apart.
   const weeks = [];
@@ -637,11 +665,7 @@ export async function analytics(env, now) {
     weeks: weeks,
     sources: group(orders, sourceOf),
     countries: group(orders, function (o) { return o.country === 'OTHER' ? (o.country_other || 'Other') : o.country; }),
-    products: group(orders, function (o) { return names[o.product] || o.product; }).map(function (g) {
-      const id = Object.keys(names).find(function (k) { return names[k] === g.key; });
-      g.viewed_by_buyers = id ? (viewed[id] || 0) : 0;
-      return g;
-    }),
+    products: productGroups(orders, names, viewed),
     visits_before_order: median(withJ.map(function (x) { return x.j.visits || 1; })),
     days_first_visit_to_order: median(withJ.filter(function (x) { return x.j.first; }).map(function (x) { return Math.max(0, (Date.parse(x.o.created_at) - Date.parse(x.j.first)) / DAY); })),
     hours_to_contact: median(contacted),

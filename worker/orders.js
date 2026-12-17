@@ -18,6 +18,9 @@ import { mailReady, orderAlert } from './mail.js';
 const ORDER_CFG = site.order || {};
 const COUNTRY_CODES = (ORDER_CFG.countries || []).map(function (c) { return c.code; });
 const MAX_QTY = ORDER_CFG.maxQuantity || 20;
+// A cart holds each product once, so its lines can never outnumber the
+// products. The cap only stops a hand-made request from sending thousands.
+const MAX_LINES = 10;
 export const IP_DAYS = 90;
 const MAX_BODY = 16 * 1024;
 
@@ -70,6 +73,40 @@ export function productName(p) {
   return ((p.baseName || '') + ' ' + (p.size || '')).trim();
 }
 
+function round3(n) { return Math.round(n * 1000) / 1000; }
+
+/* An order's lines. Cart orders carry them in `items`; every older order,
+   and the team's own orders and imports, is the one line that product,
+   quantity and unit_price describe. Everything that shows or counts an
+   order's products reads them through here, never the columns directly. */
+export function orderLines(o) {
+  if (o && typeof o.items === 'string' && o.items) {
+    try {
+      const a = JSON.parse(o.items);
+      if (Array.isArray(a)) {
+        const out = a.filter(function (l) {
+          return l && typeof l.product === 'string' && Number.isFinite(Number(l.quantity)) && Number.isFinite(Number(l.unit_price));
+        }).map(function (l) { return { product: l.product, quantity: Number(l.quantity), unit_price: Number(l.unit_price) }; });
+        if (out.length) return out;
+      }
+    } catch (e) { /* not JSON: read the single line below */ }
+  }
+  return [{ product: o.product, quantity: o.quantity, unit_price: o.unit_price }];
+}
+
+export function orderTotal(o) {
+  if (o && typeof o.total === 'number' && Number.isFinite(o.total)) return o.total;
+  return round3(orderLines(o).reduce(function (s, l) { return s + l.unit_price * l.quantity; }, 0));
+}
+
+// "2 x Royal Mongra 2g, 1 x Collector's Tin 5g"
+export function linesText(lines) {
+  return lines.map(function (l) {
+    const p = productById(l.product);
+    return l.quantity + ' x ' + (p ? productName(p) : l.product);
+  }).join(', ');
+}
+
 // The same price a visitor sees on the site: the sale price while a sale
 // runs, the fixed India price where one exists and no sale runs, otherwise
 // AED times the INR rate and markup for India, and AED for everyone else.
@@ -88,13 +125,38 @@ export function validateOrder(body) {
   const e = {};
   const v = {};
 
-  const p = productById(text(body.product));
-  if (!p || p.status !== 'available') e.product = 'Choose a product that is in stock.';
-  else v.product = p;
-
-  const q = Number(body.quantity);
-  if (!Number.isInteger(q) || q < 1 || q > MAX_QTY) e.quantity = 'Choose a quantity from 1 to ' + MAX_QTY + '.';
-  else v.quantity = q;
+  // The cart sends items, a list of {product, quantity}. A page opened
+  // before the cart sends one product and quantity; it is read as a cart of
+  // one, so an order started during a deploy still goes through.
+  v.items = [];
+  if (Array.isArray(body.items)) {
+    const seen = {};
+    if (!body.items.length) e.items = 'Your cart is empty. Add a product first.';
+    else if (body.items.length > MAX_LINES) e.items = 'Your cart has too many lines. Remove some and try again.';
+    else {
+      body.items.forEach(function (it) {
+        if (e.items) return;
+        const p = productById(text(it && it.product));
+        const q = Number(it && it.quantity);
+        if (!p) { e.items = 'A product in your cart is no longer sold. Remove it to continue.'; return; }
+        if (p.status !== 'available') { e.items = productName(p) + ' is not in stock now. Remove it to continue.'; return; }
+        if (!Number.isInteger(q) || q < 1 || q > MAX_QTY) { e.items = 'Choose a quantity from 1 to ' + MAX_QTY + ' for ' + productName(p) + '.'; return; }
+        if (seen[p.id]) {
+          seen[p.id].quantity += q;
+          if (seen[p.id].quantity > MAX_QTY) e.items = 'Choose a quantity from 1 to ' + MAX_QTY + ' for ' + productName(p) + '.';
+          return;
+        }
+        seen[p.id] = { p: p, quantity: q };
+        v.items.push(seen[p.id]);
+      });
+    }
+  } else {
+    const p = productById(text(body.product));
+    if (!p || p.status !== 'available') e.product = 'Choose a product that is in stock.';
+    const q = Number(body.quantity);
+    if (!Number.isInteger(q) || q < 1 || q > MAX_QTY) e.quantity = 'Choose a quantity from 1 to ' + MAX_QTY + '.';
+    if (!e.product && !e.quantity) v.items.push({ p: p, quantity: q });
+  }
 
   v.name = text(body.name);
   if (v.name.length < 2 || v.name.length > 100) e.name = 'Enter your full name.';
@@ -241,7 +303,15 @@ export async function handleOrder(request, env, ctx) {
   if (!(await checkTurnstile(body.turnstile, env.TURNSTILE_SECRET))) return json({ error: 'turnstile' }, 403);
 
   const v = checked.value;
-  const price = unitPrice(v.product, v.country);
+  // Every line priced here, from the data file, for the delivery country.
+  // The country sets one currency for the whole order.
+  const lines = v.items.map(function (it) {
+    const pr = unitPrice(it.p, v.country);
+    return { p: it.p, product: it.p.id, quantity: it.quantity, unit_price: pr.amount, currency: pr.currency };
+  });
+  const currency = lines[0].currency;
+  const total = round3(lines.reduce(function (s, l) { return s + l.unit_price * l.quantity; }, 0));
+  const items = JSON.stringify(lines.map(function (l) { return { product: l.product, quantity: l.quantity, unit_price: l.unit_price }; }));
   const now = new Date();
   const stamp = now.toISOString();
   // What Cloudflare knows about the connection that sent the form: kept to
@@ -256,13 +326,13 @@ export async function handleOrder(request, env, ctx) {
         'INSERT INTO orders (id, created_at, status, product, quantity, unit_price, currency, name, phone, email, ' +
         'country, country_other, city, address, postal_code, contact_pref, notes, consent_at, ref_first, ref_last, ' +
         'stage_at, source, ip, net_country, net_region, net_city, net_tz, net_asn, net_org, journey, marketing_optin, ' +
-        'building, street, area, address2, region) ' +
-        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      ).bind(candidate, stamp, v.product.id, v.quantity, price.amount, price.currency, v.name, v.phone,
+        'building, street, area, address2, region, items, total) ' +
+        'VALUES (?, ?, \'new\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'web\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ).bind(candidate, stamp, lines[0].product, lines[0].quantity, lines[0].unit_price, currency, v.name, v.phone,
         v.email || null, v.country, v.country_other || null, v.city, v.address, v.postal_code || null,
         v.contact_pref, v.notes || null, stamp, v.ref_first, v.ref_last, stamp,
         net.ip, net.net_country, net.net_region, net.net_city, net.net_tz, net.net_asn, net.net_org, journey, v.marketing,
-        v.building || null, v.street || null, v.area || null, v.address2 || null, v.region || null).run();
+        v.building || null, v.street || null, v.area || null, v.address2 || null, v.region || null, items, total).run();
       id = candidate;
     } catch (e) {
       if (!/UNIQUE|PRIMARY KEY|constraint/i.test(String(e && e.message))) {
@@ -283,22 +353,25 @@ export async function handleOrder(request, env, ctx) {
 
   // The team's email alert runs after the reply, so the customer never
   // waits on it and a mail problem can never lose the order.
-  const total = Math.round(price.amount * v.quantity * 1000) / 1000;
   if (ctx && mailReady(env)) {
     const place = v.country === 'OTHER' ? v.country_other
       : ((ORDER_CFG.countries || []).filter(function (c) { return c.code === v.country; })[0] || {}).name || v.country;
     ctx.waitUntil(orderAlert(env, {
-      id: id, name: v.name, city: v.city, country: place, product: productName(v.product), quantity: v.quantity,
-      estimate: moneyFor(price.currency, total), contact_pref: v.contact_pref
+      id: id, name: v.name, city: v.city, country: place, items: linesText(lines),
+      estimate: moneyFor(currency, total), contact_pref: v.contact_pref
     }));
   }
 
   return json({
     id: id,
-    product: productName(v.product),
-    quantity: v.quantity,
-    currency: price.currency,
-    unit_price: price.amount,
+    items: lines.map(function (l) {
+      return { product: l.product, name: productName(l.p), quantity: l.quantity, unit_price: l.unit_price, line_total: round3(l.unit_price * l.quantity) };
+    }),
+    // The first line, as before the cart, for a thank-you page opened before it.
+    product: productName(lines[0].p),
+    quantity: lines[0].quantity,
+    unit_price: lines[0].unit_price,
+    currency: currency,
     total: total
   }, 201);
 }
