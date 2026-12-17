@@ -64,7 +64,11 @@ CREATE TABLE IF NOT EXISTS orders (
   region         TEXT,                           -- state in India, emirate in the UAE
   -- Added by migration 005: the team's email alert for a website order.
   alert_at       TEXT,                           -- when it was sent or tried
-  alert_status   TEXT                            -- sent:<people> or failed:<reason>; empty = alerts were off
+  alert_status   TEXT,                           -- sent:<people> or failed:<reason>; empty = alerts were off
+  -- Added by migration 006: the cart. product, quantity and unit_price above
+  -- hold the first line; these hold all of them. Empty on older orders.
+  items          TEXT,                           -- JSON [{product, quantity, unit_price}], priced by the Worker
+  total          REAL                            -- sum of the lines, in the order's currency
 );
 CREATE INDEX IF NOT EXISTS orders_created_at ON orders (created_at);
 CREATE INDEX IF NOT EXISTS orders_status ON orders (status);

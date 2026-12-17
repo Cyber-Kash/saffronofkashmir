@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Order Saffron | Saffron of Kashmir</title>
+  <title>Checkout | Saffron of Kashmir</title>
   <meta name="description" content="Order Kashmiri Mongra saffron from Pampore. Send the form and our team contacts you within 24 hours to confirm the price, delivery and payment.">
   <meta name="robots" content="noindex, follow">
   <link rel="canonical" href="https://saffronofkashmir.com/order/">
@@ -12,12 +12,12 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Saffron of Kashmir">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Order Saffron | Saffron of Kashmir">
+  <meta property="og:title" content="Checkout | Saffron of Kashmir">
   <meta property="og:description" content="Send your order and our team contacts you within 24 hours on WhatsApp or email.">
   <meta property="og:image" content="https://saffronofkashmir.com/covercgpt-1.webp">
   <meta property="og:url" content="https://saffronofkashmir.com/order/">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Order Saffron | Saffron of Kashmir">
+  <meta name="twitter:title" content="Checkout | Saffron of Kashmir">
   <meta name="twitter:description" content="Send your order and our team contacts you within 24 hours on WhatsApp or email.">
   <meta name="twitter:image" content="https://saffronofkashmir.com/covercgpt-1.webp">
 
@@ -61,14 +61,14 @@
           {
             "@type": "ListItem",
             "position": 2,
-            "name": "Order",
+            "name": "Checkout",
             "item": "https://saffronofkashmir.com/order/"
           }
         ]
       },
       {
         "@type": "WebPage",
-        "name": "Order Saffron | Saffron of Kashmir",
+        "name": "Checkout | Saffron of Kashmir",
         "url": "https://saffronofkashmir.com/order/",
         "publisher": {
           "@type": "Organization",
@@ -108,7 +108,7 @@
       <option value="QAR" data-rate="0.991" data-symbol="QAR" data-decimals="2" data-markup="0">QAR</option>
       <option value="OMR" data-rate="0.1048" data-symbol="OMR" data-decimals="3" data-markup="0">OMR</option>
     </select>
-    <a class="btn btn-primary nav-cta-desktop" href="/order/" data-order-pos="nav">Order Now</a>
+    <a class="cart-btn" href="/order/" data-cart-open data-order-pos="nav" aria-label="Cart"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5.5 8h13l-1.2 12H6.7L5.5 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8V7a3 3 0 0 1 6 0v1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="cart-label">Cart</span><span class="cart-count" data-cart-count hidden>0</span></a>
   </nav>
 </header>
 
@@ -117,33 +117,31 @@
     <nav class="breadcrumbs" aria-label="Breadcrumb">
       <ol>
         <li><a href="/">Home</a></li>
-        <li aria-current="page">Order</li>
+        <li aria-current="page">Checkout</li>
       </ol>
     </nav>
   </div>
 
   <section style="padding-top:24px;">
-    <div class="container order-wrap">
-        <h1>Order saffron</h1>
-        <p class="section-sub">Fill this in and we will contact you within 24 hours on WhatsApp or email. We confirm the final price, the delivery charge and how to pay before anything is sent. Nothing is charged on this page.</p>
+    <div class="container checkout">
+        <h1>Checkout</h1>
+        <p class="section-sub">Send this and we will contact you within 24 hours on WhatsApp or email. We confirm the final price, the delivery charge and how to pay before anything is sent.</p>
+        <div class="checkout-grid">
+        <aside class="co-summary" id="co-summary" aria-labelledby="co-sum-h" tabindex="-1">
+          <h2 id="co-sum-h">Your order</h2>
+          <div class="co-lines" id="of-lines"><p class="co-empty">Loading your cart...</p></div>
+          <p class="of-error" id="of-items-err" role="alert" hidden></p>
+          <div class="co-totals" id="of-totals" hidden>
+            <div class="co-row"><span>Items</span><strong id="of-estimate">AED 0</strong></div>
+            <div class="co-row"><span>Delivery</span><span>Confirmed by our team</span></div>
+          </div>
+          <p class="co-note">Nothing is charged now. We confirm the total and how to pay before anything is sent.</p>
+        </aside>
+        <div class="co-main">
         <form id="sok-order" class="order-form" novalidate>
           <div class="of-alert" id="of-alert" role="alert" hidden></div>
-          <fieldset>
-            <legend>What you want</legend>
-          <div class="of-field" data-field="product">
-            <label for="of-product">Product</label>
-            <select id="of-product" name="product" required aria-describedby="of-product-err"><option value="">Choose a product</option><option value="royal-mongra-2g" data-unit-price="65" data-unit-inr="1000">Royal Mongra 2g</option><option value="collectors-tin-5g" data-unit-price="160" data-unit-inr="2400">Collector's Tin 5g</option><option value="heritage-reserve-10g" data-unit-price="300" data-unit-inr="4500">Heritage Reserve 10g</option></select>
-            <p class="of-error" id="of-product-err" hidden></p>
-          </div>
-          <div class="of-field" data-field="quantity">
-            <label for="of-quantity">Quantity</label>
-            <input id="of-quantity" name="quantity" type="number" inputmode="numeric" min="1" max="20" step="1" value="1" required aria-describedby="of-quantity-err">
-            <p class="of-error" id="of-quantity-err" hidden></p>
-          </div>
-            <p class="of-estimate" aria-live="polite" hidden>Estimate: <span id="of-estimate" data-price="0">AED 0</span>. Delivery is quoted separately.</p>
-          </fieldset>
-          <fieldset>
-            <legend>Your details</legend>
+          <fieldset class="co-step">
+            <legend><span class="co-num">1</span> Your details</legend>
           <div class="of-field" data-field="name">
             <label for="of-name">Full name</label>
             <input id="of-name" name="name" type="text" autocomplete="name" maxlength="100" required aria-describedby="of-name-err">
@@ -162,8 +160,8 @@
             <p class="of-error" id="of-email-err" hidden></p>
           </div>
           </fieldset>
-          <fieldset>
-            <legend>Where it goes</legend>
+          <fieldset class="co-step">
+            <legend><span class="co-num">2</span> Delivery address</legend>
           <div class="of-field" data-field="country">
             <label for="of-country">Country</label>
             <select id="of-country" name="country" autocomplete="country" required aria-describedby="of-country-err"><option value="">Choose a country</option><option value="IN">India</option><option value="AE">UAE</option><option value="SA">Saudi Arabia</option><option value="QA">Qatar</option><option value="OM">Oman</option><option value="KW">Kuwait</option><option value="BH">Bahrain</option><option value="OTHER">Another country</option></select>
@@ -217,8 +215,8 @@
             <p class="of-error" id="of-postal_code-err" hidden></p>
           </div>
           </fieldset>
-          <fieldset>
-            <legend>How we contact you</legend>
+          <fieldset class="co-step">
+            <legend><span class="co-num">3</span> How we confirm your order</legend>
           <div class="of-field" data-field="contact_pref">
             <div class="of-radios" role="radiogroup" aria-describedby="of-contact_pref-err">
               <label><input type="radio" name="contact_pref" value="whatsapp" checked> WhatsApp</label>
@@ -242,8 +240,8 @@
             <label class="of-check"><input id="of-marketing" type="checkbox" name="marketing"> Send me news and offers from Saffron of Kashmir by email or WhatsApp. You can stop at any time.</label>
           </div>
           <div class="cf-turnstile" data-sitekey="0x4AAAAAAGyDKqUtOzwEcPYn" data-action="order" data-theme="light"></div>
-          <button type="submit" class="btn btn-primary of-submit">Send order</button>
-          <p class="of-small">For delivery in India the estimate is in rupees. For everywhere else it uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="/shipping-policy">shipping policy</a> for delivery times.</p>
+          <button type="submit" class="btn btn-primary of-submit">Place order</button>
+          <p class="of-small">No payment is taken here. For delivery in India the estimate is in rupees. For everywhere else it uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="/shipping-policy">shipping policy</a> for delivery times.</p>
         </form>
         <div id="sok-order-done" class="order-done" tabindex="-1" hidden>
           <h2>Order received</h2>
@@ -254,6 +252,8 @@
           <p><a class="btn btn-whatsapp" id="of-done-wa" href="https://wa.me/917006603060?text=Hi!%20My%20order%20ID%20is%20ORDERID." data-wa-in="https://wa.me/917006603060?text=Hi!%20My%20order%20ID%20is%20ORDERID." data-wa-ae="https://wa.me/971522613060?text=Hi!%20My%20order%20ID%20is%20ORDERID." data-wa-pos="order-done" target="_blank" rel="noopener">Send my order on WhatsApp</a></p>
         </div>
         <p class="of-alt">Rather order on WhatsApp? <a href="https://wa.me/917006603060?text=Hi!%20I'd%20like%20to%20order%20from%20Saffron%20of%20Kashmir." data-wa-in="https://wa.me/917006603060?text=Hi!%20I'd%20like%20to%20order%20from%20Saffron%20of%20Kashmir." data-wa-ae="https://wa.me/971522613060?text=Hi!%20I'd%20like%20to%20order%20from%20Saffron%20of%20Kashmir." data-wa-pos="order-page" target="_blank" rel="noopener">Message us</a> and we will take it from there.</p>
+        </div>
+        </div>
     </div>
   </section>
 </main>
@@ -310,7 +310,9 @@
 <button class="back-top" aria-label="Back to top">↑</button>
 
 <script src="/assets/js/main.js" defer></script>
+<script type="application/json" id="sok-catalog">{"v":1,"maxQty":20,"products":[{"id":"royal-mongra-2g","name":"Royal Mongra 2g","img":"/2gm-1.webp","aed":65,"inr":1000,"status":"available"},{"id":"collectors-tin-5g","name":"Collector's Tin 5g","img":"/5gm-1.webp","aed":160,"inr":2400,"status":"available"},{"id":"heritage-reserve-10g","name":"Heritage Reserve 10g","img":"/10gm-1.webp","aed":300,"inr":4500,"status":"available"},{"id":"saffron-honey-500ml","name":"Saffron Honey 500ml","img":"/honey-sidr-1.webp","aed":74,"inr":1150,"status":"coming_soon"},{"id":"saffron-oil-15ml","name":"Saffron Oil 15ml","img":"/saffronoil-1.webp","aed":110,"inr":1700,"status":"coming_soon"},{"id":"kashmiri-kahwa-blend-100g","name":"Kashmiri Kahwa Blend 100g","img":"/kashmirkehwa-1.webp","aed":85,"inr":1350,"status":"out_of_stock"}]}</script>
+<script src="/assets/js/cart.js?v=1" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-<script src="/assets/js/order.js?v=2" defer></script>
+<script src="/assets/js/order.js?v=3" defer></script>
 </body>
 </html>

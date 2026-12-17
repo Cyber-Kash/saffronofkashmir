@@ -93,26 +93,29 @@ function firstName(name) {
 }
 
 export function alertMessage(o) {
-  const item = o.quantity + ' x ' + o.product;
+  // A cart order passes its lines as one string; an older caller passes one
+  // product and quantity.
+  const item = o.items ? String(o.items) : o.quantity + ' x ' + o.product;
+  const many = !!o.items && String(o.items).indexOf(', ') !== -1;
   const place = [o.city, o.country].filter(Boolean).join(', ');
   const link = CONSOLE + '?order=' + encodeURIComponent(o.id);
   const who = firstName(o.name) + (place ? ', ' + place : '');
   const subject = 'New order ' + o.id + ': ' + item + (o.city ? ' (' + o.city + ')' : '');
   const lines = [
     ['Order', o.id],
-    ['Item', item],
+    [many ? 'Items' : 'Item', item],
     ['Estimate', o.estimate + ' plus delivery'],
     ['Customer', who],
     ['Contact by', o.contact_pref === 'email' ? 'Email' : 'WhatsApp']
   ];
   const text = 'New order on the website.\n\n' +
-    lines.map(function (l) { return l[0] + ': ' + oneLine(l[1], 200); }).join('\n') +
+    lines.map(function (l) { return l[0] + ': ' + oneLine(l[1], 600); }).join('\n') +
     '\n\nOpen it in the console:\n' + link + '\n\nThe form promises the customer a reply within 24 hours.\n';
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2933;line-height:1.5">' +
     '<p style="margin:0 0 12px"><strong>New order on the website.</strong></p>' +
     '<table cellpadding="4" cellspacing="0" style="border-collapse:collapse;margin:0 0 16px">' +
     lines.map(function (l) {
-      return '<tr><td style="color:#6b7280;padding-right:16px">' + esc(l[0]) + '</td><td>' + esc(oneLine(l[1], 200)) + '</td></tr>';
+      return '<tr><td style="color:#6b7280;padding-right:16px">' + esc(l[0]) + '</td><td>' + esc(oneLine(l[1], 600)) + '</td></tr>';
     }).join('') + '</table>' +
     '<p style="margin:0 0 16px"><a href="' + esc(link) + '" style="background:#6B1A2A;color:#ffffff;padding:10px 16px;border-radius:6px;text-decoration:none;display:inline-block">Open the order</a></p>' +
     '<p style="margin:0;color:#6b7280;font-size:13px">The form promises the customer a reply within 24 hours.</p></div>';

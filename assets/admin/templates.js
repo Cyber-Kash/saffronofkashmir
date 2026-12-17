@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '0fd6df598985';
+  var BUILD_ID = 'e5ef27697f55';
 
   /* ---------- helpers ---------- */
 
@@ -137,6 +137,10 @@
     d.products.forEach(function (p, i) {
       var o = data.products[i];
       p.__store = 'in';
+      // The figures before the swap below, for the cart's product list,
+      // which needs both currencies on every page (cartCatalog).
+      p.__aed = (o.sale && typeof o.sale.price === 'number') ? o.sale.price : o.price;
+      p.__inr = inrFor(o, src);
       if (o.sale && typeof o.sale.price === 'number') {
         p.price = inrRate(src, o.price);
         p.sale.price = inrFor(o, src);
@@ -442,6 +446,10 @@
 
   // Static so the build is deterministic. Bump deliberately, not by clock.
   var COPYRIGHT_YEAR = '2026';
+  // A plain bag outline for the header cart.
+  var CART_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">' +
+    '<path d="M5.5 8h13l-1.2 12H6.7L5.5 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M9 8V7a3 3 0 0 1 6 0v1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
   // "2026-08-09" -> "August 9, 2026". Hand-rolled rather than toLocaleDateString
   // so output never varies by locale, timezone or ICU build.
@@ -539,17 +547,56 @@
   }
   function orderFormHref(p) { return '/order/?product=' + encodeURIComponent(p.id); }
   /* The buy button, one rule for every product card and product page. With
-     the form on and the product in stock, the form is how to order: it lands
-     in the console as a new order and the team contacts the customer.
-     WhatsApp stays under it for questions. Otherwise the WhatsApp order or
-     notify button, as before. */
+     the form on and the product in stock, the cart is how to order: "Add to
+     cart" on cards, and on the product page a quantity, "Add to cart" and
+     "Buy now", which skips straight to checkout for the many who want one
+     tin. assets/js/cart.js runs them; each is also a plain link to the
+     checkout with this product, so it still lands somewhere without the
+     script. The order reaches the console as a new order and the team
+     contacts the customer. WhatsApp stays under it for questions. Otherwise
+     the WhatsApp order or notify button, as before. */
   function buyActions(data, pv, pos) {
     pos = pos || 'card';
     if (!orderFormOn(data) || pv.status !== 'available') return orderBtn(data.brand, pv, pos);
-    return '<div class="buy-actions"><a class="btn btn-primary" href="' + esc(orderFormHref(pv)) + '"' +
-      ' data-order-product="' + esc(pv.id) + '" data-order-pos="' + esc(pos) + '">Order now</a>' +
-      '<a class="wa-ask"' + waAttrs(data.brand, 'Hi! I have a question about the ' + pv.name + '.') +
-      ' data-wa-pos="' + esc(pos + '-ask') + '" data-wa-product="' + esc(pv.id || '') + '" target="_blank" rel="noopener">Questions? Ask on WhatsApp</a></div>';
+    var href = esc(orderFormHref(pv)), id = esc(pv.id);
+    var ask = '<a class="wa-ask"' + waAttrs(data.brand, 'Hi! I have a question about the ' + pv.name + '.') +
+      ' data-wa-pos="' + esc(pos + '-ask') + '" data-wa-product="' + esc(pv.id || '') + '" target="_blank" rel="noopener">Questions? Ask on WhatsApp</a>';
+    if (pos === 'detail') {
+      var maxQ = (data.order && data.order.maxQuantity) || 20;
+      return '<div class="buy-actions buy-box">' +
+        '<div class="buy-row">' +
+        // Hidden until cart.js runs: without it the number would do nothing.
+        '<div class="qty" data-qty hidden>' +
+        '<button type="button" class="qty-step" data-qty-step="-1" aria-label="One less">&minus;</button>' +
+        '<input class="qty-input" type="number" inputmode="numeric" min="1" max="' + esc(maxQ) + '" step="1" value="1" aria-label="Quantity" data-qty-input>' +
+        '<button type="button" class="qty-step" data-qty-step="1" aria-label="One more">+</button></div>' +
+        '<a class="btn btn-outline" href="' + href + '" data-cart-add="' + id + '" data-order-product="' + id + '" data-order-pos="detail">Add to cart</a>' +
+        '</div>' +
+        '<a class="btn btn-primary buy-now" href="' + href + '" data-cart-buy="' + id + '" data-order-product="' + id + '" data-order-pos="detail-buy">Buy now</a>' +
+        ask + '</div>';
+    }
+    return '<div class="buy-actions"><a class="btn btn-primary" href="' + href + '" data-cart-add="' + id + '"' +
+      ' data-order-product="' + id + '" data-order-pos="' + esc(pos) + '">Add to cart</a>' + ask + '</div>';
+  }
+
+  /* The cart's product list, read by cart.js and order.js. JSON the browser
+     never runs. Prices follow the Worker's rule (unitPrice in
+     worker/orders.js): the sale price while a sale runs, inrFor for India.
+     The Worker prices the order again from the data file, so nothing here
+     is trusted; it only lets the cart show names, pictures and estimates. */
+  function cartCatalog(data) {
+    if (!orderFormOn(data)) return '';
+    var b = data.brand, o = data.order || {};
+    var list = (data.products || []).map(function (p) {
+      // On the India copy (forStore) price already holds rupees; __aed and
+      // __inr keep the figures from before that swap.
+      var aed = typeof p.__aed === 'number' ? p.__aed : (p.sale && typeof p.sale.price === 'number') ? p.sale.price : p.price;
+      var inr = typeof p.__inr === 'number' ? p.__inr : inrFor(p, b);
+      return { id: p.id, name: productView(p).name, img: asset(p.image), aed: aed, inr: inr, status: p.status };
+    });
+    var cfg = { v: 1, maxQty: o.maxQuantity || 20, products: list };
+    return '<script type="application/json" id="sok-catalog">' + JSON.stringify(cfg).replace(/</g, '\\u003c') + '</script>\n' +
+      '<script src="/assets/js/cart.js?v=1" defer></script>\n';
   }
   function productActions(data, pv, pos) { return buyActions(data, pv, pos); }
 
@@ -835,8 +882,11 @@
       '    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">☰</button>\n' +
       '    <div class="nav-links" id="nav-links">\n' + links + '\n    </div>\n' +
       currencySelect(b) +
+      // The cart, on every screen size: cart.js opens it as a panel. As a
+      // plain link it is the checkout, which lists the cart too.
       (orderFormOn(data)
-        ? '    <a class="btn btn-primary nav-cta-desktop" href="/order/" data-order-pos="nav">Order Now</a>\n'
+        ? '    <a class="cart-btn" href="/order/" data-cart-open data-order-pos="nav" aria-label="Cart">' + CART_SVG +
+          '<span class="cart-label">Cart</span><span class="cart-count" data-cart-count hidden>0</span></a>\n'
         : '    <a class="btn btn-whatsapp nav-cta-desktop"' + waAttrs(b) + ' data-wa-pos="nav" target="_blank" rel="noopener">Order Now</a>\n') +
       '  </nav>\n</header>\n';
   }
@@ -884,7 +934,7 @@
       '  ' + WA_SVG + '\n</a>\n' +
       '<button class="back-top" aria-label="Back to top">↑</button>\n\n' +
       renderOverlayHtml(data, page) +
-      '<script src="/assets/js/main.js" defer></script>\n' + (extraScripts || '') + '</body>\n</html>\n';
+      '<script src="/assets/js/main.js" defer></script>\n' + cartCatalog(data) + (extraScripts || '') + '</body>\n</html>\n';
   }
 
   function breadcrumbs(label, parent) {
@@ -1686,7 +1736,7 @@
       '            <div class="p-price" style="margin-bottom:12px;">' + priceHtml + '</div>\n' +
       (orderFormOn(data)
         ? '            <div class="buy-actions"><a class="btn btn-primary" href="' + (pv ? esc(orderFormHref(pv)) : '/order/') + '"' +
-          (pv ? ' data-order-product="' + esc(pv.id) + '"' : '') + ' data-order-pos="sidebar">Order now</a>' +
+          (pv ? ' data-cart-add="' + esc(pv.id) + '" data-order-product="' + esc(pv.id) + '"' : '') + ' data-order-pos="sidebar">' + (pv ? 'Add to cart' : 'Order now') + '</a>' +
           '<a class="wa-ask"' + waAttrs(b, sb.waText) + ' data-wa-pos="sidebar-ask" target="_blank" rel="noopener">' + esc(sb.waLabel) + '</a></div>\n'
         : '            <a class="btn btn-whatsapp" style="width:100%;"' + waAttrs(b, sb.waText) + ' data-wa-pos="sidebar" target="_blank" rel="noopener">' + esc(sb.waLabel) + '</a>\n') +
       '          </div>\n' +
@@ -1839,9 +1889,9 @@
     var promise = o.contactPromise || 'within 24 hours';
     var url = b.siteUrl + '/order/';
     var seo = {
-      title: 'Order Saffron | ' + b.name,
+      title: 'Checkout | ' + b.name,
       description: 'Order Kashmiri Mongra saffron from Pampore. Send the form and our team contacts you ' + promise + ' to confirm the price, delivery and payment.',
-      ogTitle: 'Order Saffron | ' + b.name,
+      ogTitle: 'Checkout | ' + b.name,
       ogDescription: 'Send your order and our team contacts you ' + promise + ' on WhatsApp or email.'
     };
     var jsonLd = ld({
@@ -1851,7 +1901,7 @@
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: b.siteUrl + '/' },
-            { '@type': 'ListItem', position: 2, name: 'Order', item: url }
+            { '@type': 'ListItem', position: 2, name: 'Checkout', item: url }
           ]
         },
         { '@type': 'WebPage', name: seo.title, url: url, publisher: { '@type': 'Organization', name: b.name } }
@@ -1870,35 +1920,18 @@
       return ' aria-describedby="' + (hint ? 'of-' + name + '-hint ' : '') + 'of-' + name + '-err"';
     }
 
-    var products = (data.products || []).filter(function (p) { return p.status === 'available'; });
-    var productOpts = '<option value="">Choose a product</option>' + products.map(function (p) {
-      var pv = productView(p);
-      var unitPrice = (p.sale && typeof p.sale.price === 'number') ? p.sale.price : p.price;
-      // data-unit-*, not data-price: main.js rewrites the text of every
-      // [data-price] element, which would replace the product name.
-      var inrUnit = inrFor(p, b);
-      var inr = inrUnit != null ? ' data-unit-inr="' + esc(inrUnit) + '"' : '';
-      return '<option value="' + esc(p.id) + '" data-unit-price="' + esc(unitPrice) + '"' + inr + '>' + esc(pv.name) + '</option>';
-    }).join('');
     var countryOpts = '<option value="">Choose a country</option>' + (o.countries || []).map(function (c) {
       return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>';
     }).join('') + '<option value="OTHER">Another country</option>';
-    var maxQ = o.maxQuantity || 20;
-
     var form =
       '        <form id="sok-order" class="order-form" novalidate>\n' +
       '          <div class="of-alert" id="of-alert" role="alert" hidden></div>\n' +
-      '          <fieldset>\n            <legend>What you want</legend>\n' +
-      field('product', 'Product', '<select id="of-product" name="product" required' + described('product') + '>' + productOpts + '</select>', '', true) +
-      field('quantity', 'Quantity', '<input id="of-quantity" name="quantity" type="number" inputmode="numeric" min="1" max="' + maxQ + '" step="1" value="1" required' + described('quantity') + '>', '', true) +
-      '            <p class="of-estimate" aria-live="polite" hidden>Estimate: <span id="of-estimate" data-price="0">AED 0</span>. Delivery is quoted separately.</p>\n' +
-      '          </fieldset>\n' +
-      '          <fieldset>\n            <legend>Your details</legend>\n' +
+      '          <fieldset class="co-step">\n            <legend><span class="co-num">1</span> Your details</legend>\n' +
       field('name', 'Full name', '<input id="of-name" name="name" type="text" autocomplete="name" maxlength="100" required' + described('name') + '>', '', true) +
       field('phone', 'Mobile number (WhatsApp)', '<input id="of-phone" name="phone" type="tel" autocomplete="tel" maxlength="24" required' + described('phone', true) + '>', 'With the country code, for example +971 50 123 4567.', true) +
       field('email', 'Email', '<input id="of-email" name="email" type="email" autocomplete="email" maxlength="254" required' + described('email', true) + '>', 'We send your invoice here.', true) +
       '          </fieldset>\n' +
-      '          <fieldset>\n            <legend>Where it goes</legend>\n' +
+      '          <fieldset class="co-step">\n            <legend><span class="co-num">2</span> Delivery address</legend>\n' +
       field('country', 'Country', '<select id="of-country" name="country" autocomplete="country" required' + described('country') + '>' + countryOpts + '</select>', '', true) +
       field('country_other', 'Which country?', '<input id="of-country_other" name="country_other" type="text" autocomplete="country-name" maxlength="60"' + described('country_other', true) + '>', 'We do not ship to the European Union or the United Kingdom.', true) +
       field('building', 'Flat, villa or house number, and building', '<input id="of-building" name="building" type="text" autocomplete="address-line1" maxlength="120" required' + described('building', true) + '>', 'For example, Flat 1204, Lake View Tower.', true) +
@@ -1910,7 +1943,7 @@
       regionLists() +
       field('postal_code', 'PIN or postal code', '<input id="of-postal_code" name="postal_code" type="text" autocomplete="postal-code" maxlength="12"' + described('postal_code', true) + '>', 'Needed for India. Leave it empty if your area has none.', false) +
       '          </fieldset>\n' +
-      '          <fieldset>\n            <legend>How we contact you</legend>\n' +
+      '          <fieldset class="co-step">\n            <legend><span class="co-num">3</span> How we confirm your order</legend>\n' +
       '          <div class="of-field" data-field="contact_pref">\n' +
       '            <div class="of-radios" role="radiogroup" aria-describedby="of-contact_pref-err">\n' +
       '              <label><input type="radio" name="contact_pref" value="whatsapp" checked> WhatsApp</label>\n' +
@@ -1932,9 +1965,21 @@
         '            <label class="of-check"><input id="of-marketing" type="checkbox" name="marketing"> ' + esc(o.marketingLabel) + '</label>\n' +
         '          </div>\n' : '') +
       '          <div class="cf-turnstile" data-sitekey="' + esc(o.turnstileSiteKey || '') + '" data-action="order" data-theme="light"></div>\n' +
-      '          <button type="submit" class="btn btn-primary of-submit">Send order</button>\n' +
-      '          <p class="of-small">For delivery in India the estimate is in rupees. For everywhere else it uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a> for delivery times.</p>\n' +
+      '          <button type="submit" class="btn btn-primary of-submit">Place order</button>\n' +
+      '          <p class="of-small">No payment is taken here. For delivery in India the estimate is in rupees. For everywhere else it uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a> for delivery times.</p>\n' +
       '        </form>\n';
+
+    var summary =
+      '        <aside class="co-summary" id="co-summary" aria-labelledby="co-sum-h" tabindex="-1">\n' +
+      '          <h2 id="co-sum-h">Your order</h2>\n' +
+      '          <div class="co-lines" id="of-lines"><p class="co-empty">Loading your cart...</p></div>\n' +
+      '          <p class="of-error" id="of-items-err" role="alert" hidden></p>\n' +
+      '          <div class="co-totals" id="of-totals" hidden>\n' +
+      '            <div class="co-row"><span>Items</span><strong id="of-estimate">AED 0</strong></div>\n' +
+      '            <div class="co-row"><span>Delivery</span><span>Confirmed by our team</span></div>\n' +
+      '          </div>\n' +
+      '          <p class="co-note">Nothing is charged now. We confirm the total and how to pay before anything is sent.</p>\n' +
+      '        </aside>\n';
 
     var done =
       '        <div id="sok-order-done" class="order-done" tabindex="-1" hidden>\n' +
@@ -1949,16 +1994,17 @@
     var scripts = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>\n' +
       // ?v= moves when order.js changes its fields, so a browser holding the
       // old script cannot run it against the new form.
-      '<script src="/assets/js/order.js?v=2" defer></script>\n';
+      '<script src="/assets/js/order.js?v=3" defer></script>\n';
 
     return head(data, { seo: seo, url: url, jsonLd: jsonLd, robots: 'noindex, follow' }) +
       header(data, '') +
-      '\n<main id="main">\n' + breadcrumbs('Order') +
-      '\n  <section style="padding-top:24px;">\n    <div class="container order-wrap">\n' +
-      '        <h1>' + esc(o.heading || 'Order saffron') + '</h1>\n' +
-      '        <p class="section-sub">Fill this in and we will contact you ' + esc(promise) + ' on WhatsApp or email. We confirm the final price, the delivery charge and how to pay before anything is sent. Nothing is charged on this page.</p>\n' +
-      form + done +
+      '\n<main id="main">\n' + breadcrumbs('Checkout') +
+      '\n  <section style="padding-top:24px;">\n    <div class="container checkout">\n' +
+      '        <h1>Checkout</h1>\n' +
+      '        <p class="section-sub">Send this and we will contact you ' + esc(promise) + ' on WhatsApp or email. We confirm the final price, the delivery charge and how to pay before anything is sent.</p>\n' +
+      '        <div class="checkout-grid">\n' + summary + '        <div class="co-main">\n' + form + done +
       '        <p class="of-alt">Rather order on WhatsApp? <a' + waAttrs(b) + ' data-wa-pos="order-page" target="_blank" rel="noopener">Message us</a> and we will take it from there.</p>\n' +
+      '        </div>\n        </div>\n' +
       '    </div>\n  </section>\n</main>\n\n' +
       footer(data, 'order', scripts);
   }

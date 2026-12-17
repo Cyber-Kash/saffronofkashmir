@@ -249,3 +249,7 @@ details.tview .table-wrap { margin-top: 8px; }
    the board when the latest website order's alert did not send. */
 .alert-bad { color: var(--danger); font-weight: 600; }
 #alert-warn { margin: 10px 18px 4px; }
+
+/* A cart order lists its lines in the Order box. */
+.kv ul.lines { margin: 0; padding-left: 18px; }
+.kv ul.lines li { margin: 0 0 2px; }
