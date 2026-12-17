@@ -63,7 +63,9 @@ you only do this once per device.
 | Edit hero text, story, steps, contact strip, footer | **Homepage** |
 | Write a blog article | **Blog posts** (blank line = paragraph, `## ` = sub-heading, `**bold**`, `[link](page.html)`) |
 | Change phone / WhatsApp / email / Instagram everywhere at once | **Brand & contact** |
-| Edit Google titles & descriptions | **SEO & meta** |
+| Edit Google titles & descriptions | **SEO & meta** (the India store has its own title and description fields) |
+| Mention a price in a title, description or answer | Write a token such as `{price:royal-mongra-2g}` or `{perGramRange}` instead of the figure. It fills in from the product's price when you publish, so it never goes stale. The hint under each field lists them |
+| Give a recipe its own page | **Recipes** → open the recipe → **Own page**: fill in the page address |
 | See changes before going live | **Preview ▾** (top bar) |
 | Make it live | **Publish** (top bar) |
 

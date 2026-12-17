@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '74e2c1e44a2d';
+  var BUILD_ID = '9d38b37bd2b4';
 
   /* ---------- helpers ---------- */
 
@@ -152,6 +152,72 @@
     b.currencies = {};          // no currency switcher in the India store
     return d;
   }
+  /* Price tokens. Copy that states a price writes a token instead of the
+     figure, and renderAll() puts the figure in from the product data, once for
+     each store. A price change then cannot leave an old number in a title, a
+     search description or an answer, which matters most for the India copy,
+     where the prices were changed three times in December 2026.
+       {price:<id>}     that product's price in this store, the sale price while a sale runs
+       {perGram:<id>}   the same price per gram (saffron tins, which have grams)
+       {priceIn:<id>}   that product's India price, on any page (blog posts are shared)
+       {price} {perGram}  the product the text belongs to, in a product's own fields
+       {perGramRange}   lowest to highest price per gram across the saffron tins
+       {perGramFrom}    the lowest price per gram
+       {kgFrom}         a kilo at the lowest price per gram
+     A token that names no product, or a self token outside a product, throws,
+     so the build and the admin publish stop rather than print the token. */
+  var PRICE_TOKEN = /\{(price|perGram|priceIn|perGramRange|perGramFrom|kgFrom)(?::([a-z0-9-]+))?\}/g;
+  function payable(p) { return (p.sale && typeof p.sale.price === 'number') ? p.sale.price : p.price; }
+  function perGramOf(p) { return p.grams ? Math.round(payable(p) / p.grams) : null; }
+  function fillPrices(data) {
+    if (!PRICE_TOKEN.test(JSON.stringify(data))) return data;
+    PRICE_TOKEN.lastIndex = 0;
+    var d = JSON.parse(JSON.stringify(data));
+    var inStore = isIn(d), byId = {};
+    (d.products || []).forEach(function (p) { byId[p.id] = p; });
+    var rates = (d.products || []).filter(function (p) { return p.category === 'saffron' && p.grams; }).map(perGramOf);
+    var lo = rates.length ? Math.min.apply(null, rates) : null, hi = rates.length ? Math.max.apply(null, rates) : null;
+    function money(n) { return (inStore ? '\u20b9' : 'AED ') + groupDigits(n); }
+    function kilo(n) {
+      if (inStore && n >= 100000) return '\u20b9' + String(Math.round(n / 1000) / 100) + ' lakh';
+      return money(n);
+    }
+    function fill(s, self) {
+      return s.replace(PRICE_TOKEN, function (m, name, id) {
+        if (name === 'perGramRange' || name === 'perGramFrom' || name === 'kgFrom') {
+          if (id || lo === null) throw new Error('Price token ' + m + ': ' + (id ? 'takes no product id' : 'no saffron tin has grams set'));
+          if (name === 'perGramFrom') return money(lo);
+          if (name === 'kgFrom') return kilo(lo * 1000);
+          return lo === hi ? money(lo) : money(lo) + '-' + groupDigits(hi);
+        }
+        var p = id ? byId[id] : self;
+        if (!p) throw new Error('Price token ' + m + ': ' + (id ? 'no product has the id "' + id + '"'
+          : 'a token without a product id works only in a product\'s own text'));
+        if (name === 'price') return money(payable(p));
+        if (name === 'priceIn') return '\u20b9' + groupDigits(typeof p.__inr === 'number' ? p.__inr : inrFor(p, d.brand));
+        if (perGramOf(p) === null) throw new Error('Price token ' + m + ': ' + p.id + ' has no grams set');
+        return money(perGramOf(p));
+      });
+    }
+    function walk(o, self) {
+      Object.keys(o).forEach(function (k) {
+        if (typeof o[k] === 'string') o[k] = fill(o[k], self);
+        else if (o[k] && typeof o[k] === 'object') walk(o[k], self);
+      });
+    }
+    Object.keys(d).forEach(function (k) {
+      if (k === 'products') d.products.forEach(function (p) { walk(p, p); });
+      else if (d[k] && typeof d[k] === 'object') walk(d[k], null);
+    });
+    return d;
+  }
+  /* A field's India wording (<field>In) on India pages when one is set,
+     otherwise the field itself. `store` is the data or a product, whichever
+     carries __store. International pages always get the plain field. */
+  function inText(store, o, field) {
+    return isIn(store) && o && o[field + 'In'] ? o[field + 'In'] : o[field];
+  }
+
   function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   /* Move an India page's store links under /in/. Line by line, and lines that
      carry the hreflang set, the store switch or the store script are left as
@@ -815,7 +881,7 @@
       '  <meta charset="UTF-8">\n' +
       '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
       '  <title>' + esc(storeTitle(b, s)) + '</title>\n' +
-      '  <meta name="description" content="' + esc(s.description) + '">\n' +
+      '  <meta name="description" content="' + esc(inText(b, s, 'description')) + '">\n' +
       '  <meta name="robots" content="' + esc(page.robots || 'index, follow') + '">\n' +
       '  <link rel="canonical" href="' + esc(url) + '">\n' +
       (page.twin
@@ -1041,7 +1107,7 @@
     const hero =
       '  <!-- Hero -->\n  <section class="hero">\n    <div class="container hero-grid">\n      <div>\n' +
       '        <span class="eyebrow">' + esc(h.eyebrow) + '</span>\n' +
-      '        <h1>' + esc(h.title) + '</h1>\n' +
+      '        <h1>' + esc(inText(data, h, 'title')) + '</h1>\n' +
       '        <p class="lead">' + esc(h.lead) + '</p>\n' +
       '        <div class="hero-cta">\n' +
       '          <a class="btn btn-primary" href="' + esc(pageUrl(h.primaryCta.href)) + '">' + priceSpans(esc(ctaLabel), inrByAed(data)) + '</a>\n' +
@@ -1270,6 +1336,9 @@
 
   function renderProducts(data) {
     const b = data.brand, pp = data.productsPage;
+    // India store only: the price questions Indian buyers search, answered
+    // under the size table. The answers state prices with price tokens.
+    const pf = isIn(data) && pp.priceFaqIn && (pp.priceFaqIn.items || []).length ? pp.priceFaqIn : null;
     // Listing page: ItemList pointing at each product's own page. The full
     // Product schema (with offers) lives on the individual product pages, which
     // is what Google's single-product-page rich-result guidance expects.
@@ -1283,7 +1352,12 @@
             return { '@type': 'ListItem', position: i + 1, name: productView(p).schemaName, url: productUrl(b, p) };
           })
         }
-      ].concat(mongraGroupLd(data) || [])
+      ].concat(mongraGroupLd(data) || []).concat(pf ? [{
+        '@type': 'FAQPage',
+        mainEntity: pf.items.map(function (qa) {
+          return { '@type': 'Question', name: qa.q, acceptedAnswer: { '@type': 'Answer', text: plainMd(qa.a) } };
+        })
+      }] : [])
     });
 
     const filterBtns =
@@ -1332,10 +1406,14 @@
     const compare =
       '\n  <!-- Size comparison -->\n  <section class="section-alt">\n    <div class="container">\n' +
       '      <span class="eyebrow">' + esc(pp.compare.eyebrow) + '</span>\n' +
-      '      <h2>' + esc(pp.compare.heading) + '</h2>\n' +
+      '      <h2>' + esc(inText(data, pp.compare, 'heading')) + '</h2>\n' +
       '      <div class="table-wrap">\n        <table class="compare">\n          <thead>\n' +
       '            <tr><th scope="col">Tin</th><th scope="col">Price</th><th scope="col">Per gram</th><th scope="col">Servings</th><th scope="col">Best for</th></tr>\n' +
       '          </thead>\n          <tbody>\n' + compareRows + '\n          </tbody>\n        </table>\n      </div>\n' +
+      (pf ? '      <div class="pd-more">\n        <h2>' + esc(pf.heading) + '</h2>\n' +
+        pf.items.map(function (qa) {
+          return '        <h3>' + esc(qa.q) + '</h3>\n        <p>' + inlineMd(b, qa.a) + '</p>';
+        }).join('\n') + '\n      </div>\n' : '') +
       '    </div>\n  </section>\n';
 
     const idn = pp.identify;
@@ -1369,8 +1447,8 @@
       header(data, 'products.html', isIn(data) ? pageUrl('products.html') : IN_PREFIX + pageUrl('products.html')) +
       '\n<main id="main">\n' + breadcrumbs('Products') +
       '\n  <section style="padding-top:24px;">\n    <div class="container">\n' +
-      '      <h1>' + esc(pp.h1) + '</h1>\n' +
-      '      <p class="section-sub">' + esc(pp.sub) + '</p>\n\n' +
+      '      <h1>' + esc(inText(data, pp, 'h1')) + '</h1>\n' +
+      '      <p class="section-sub">' + esc(inText(data, pp, 'sub')) + '</p>\n\n' +
       // Hidden heading so the h3 product cards sit under an h2, not straight
       // under the h1. The cards stay h3: main.js reads them for GA4.
       filterBtns + '\n      <h2 class="sr-only">' + esc(pp.allLabel) + '</h2>\n      <div class="grid-3" id="products-grid">\n' + cards + '\n      </div>\n' +
@@ -1477,10 +1555,15 @@
       title: (p.category === 'saffron'
         ? (isIn(p) ? 'Kashmiri Mongra Kesar ' : 'Kashmiri Mongra Saffron (Kesar) ') + p.size + ' Tin'
         : 'Buy ' + pv.schemaName) + ' | ' + b.name,
+      // India wording, when set: head() uses titleIn and descriptionIn on the
+      // India twin only (storeTitle, inText).
+      titleIn: p.titleIn,
       description: (p.descBody || pv.schemaDesc) + ' From ' + moneyText(pv, pv.price) + (orderFormOn(data) ? '. Order online or on WhatsApp.' : '. Order on WhatsApp.'),
+      descriptionIn: p.descriptionIn,
       ogTitle: pv.schemaName + ' | ' + b.name,
-      ogDescription: p.descBody || pv.schemaDesc
+      ogDescription: inText(p, p, 'descBody') || pv.schemaDesc
     };
+    var recipe = p.recipe ? (data.recipes || []).filter(function (r) { return r.id === p.recipe && r.pageSlug; })[0] : null;
 
     var specsArr = (p.specs || []).slice();
     if (pv.perGram && p.valueBlurb) {
@@ -1501,14 +1584,15 @@
       '        <img src="' + esc(asset(pv.image)) + '" alt="' + esc(pv.imageAlt) + '" width="600" height="600" fetchpriority="high">\n' +
       statusBadge(pv.status) + '\n      </div>\n' +
       '      <div class="pd-info">\n' +
-      '        <h1>' + esc(pv.name) + '</h1>\n' +
-      '        <p class="pd-desc">' + esc(p.descBody || pv.pageDesc) + '</p>\n' +
+      '        <h1>' + esc(inText(p, p, 'h1') || pv.name) + '</h1>\n' +
+      '        <p class="pd-desc">' + esc(inText(p, p, 'descBody') || pv.pageDesc) + '</p>\n' +
       harvestReportLine(data) +
       '        ' + productPriceHtml(pv) + '\n' +
       '        ' + productActions(data, pv, 'detail') + '\n' +
       specs +
       guaranteeBlock(data) +
-      '        <p class="pd-links"><a href="' + pageUrl('products.html#identify') + '">How to spot real saffron</a> · <a href="' + pageUrl('recipes.html') + '">Saffron recipes</a></p>\n' +
+      '        <p class="pd-links"><a href="' + pageUrl('products.html#identify') + '">How to spot real saffron</a> · ' +
+        (recipe ? '<a href="' + esc(recipeHref(recipe)) + '">' + esc(recipe.pageH1 || recipe.name) + '</a>' : '<a href="' + pageUrl('recipes.html') + '">Saffron recipes</a>') + '</p>\n' +
       /* The graded saffron tins carry the two claims a buyer checks: which
          grade this is, and what the lab report behind the purity guarantee
          actually says. The gift products make neither claim, so they do not
@@ -1562,66 +1646,103 @@
   // Anchor for one step, so the HowToStep url resolves to real markup.
   function stepAnchor(r, i) { return r.id + '-step-' + (i + 1); }
 
+  /* Recipes with a pageSlug have their own page at recipes/<slug>/ (Dec 2026),
+     so each dish can rank for its own search. NEVER emit recipes/index.html:
+     /recipes is the file recipes.html, as /products is products.html, and
+     _redirects sends /recipes/ to it. Recipes without a pageSlug stay in full
+     on /recipes. A recipe's full method and its Recipe data live on one page
+     only, never both. */
+  function recipePath(r) { return 'recipes/' + slugify(r.pageSlug) + '/'; }   // output filename key
+  function recipeHref(r) { return '/' + recipePath(r); }
+  function recipeUrl(b, r) { return b.siteUrl + '/' + recipePath(r); }
+  function recipePages(data) {
+    return (data.recipes || []).filter(function (r) { return slugify(r.pageSlug); });
+  }
+
+  // Recipe structured data. stepPage is the address the method is on, so
+  // each HowToStep url resolves to real markup on that page.
+  function recipeLd(data, r, stepPage, pageUrl) {
+    var b = data.brand;
+    return {
+      '@type': 'Recipe', name: r.schemaName || r.name,
+      url: pageUrl || undefined,
+      image: b.siteUrl + '/' + r.image,
+      description: r.schemaDesc || r.cardDesc,
+      inLanguage: 'en',
+      recipeCategory: r.recipeCategory || undefined,
+      totalTime: r.totalISO, recipeYield: r.yield, recipeCuisine: r.cuisine,
+      recipeIngredient: r.ingredients.map(plainMd),
+      keywords: r.keywords || undefined,
+      recipeInstructions: r.steps.map(function (s, i) {
+        return {
+          '@type': 'HowToStep',
+          name: stepName(s),
+          text: plainMd(s),
+          url: stepPage + '#' + stepAnchor(r, i)
+        };
+      }),
+      // DELIBERATELY ABSENT, do not "fix" these:
+      //   aggregateRating - we have no real reviews. Fabricated rating
+      //     markup risks a Google manual action and CLAUDE.md forbids it.
+      //   nutrition - estimated calorie figures presented as structured
+      //     data would be invented. Add only after real per-recipe
+      //     calculation.
+      //   video, and per-step image - the media does not exist. Do not
+      //     substitute stock or placeholder assets.
+      // Google reports all three as "missing" non-critical items. That is
+      // expected and accepted.
+      author: { '@type': 'Organization', name: b.name }
+    };
+  }
+
+  // Ingredients, method and tip, the same markup on /recipes and a recipe page.
+  function recipeMethod(b, r, tag, pad) {
+    return pad + '<' + tag + '>Ingredients</' + tag + '>\n' + pad + '<ul>\n' +
+      r.ingredients.map(function (x) { return pad + '  <li>' + inlineMd(b, x) + '</li>'; }).join('\n') +
+      '\n' + pad + '</ul>\n' + pad + '<' + tag + '>Method</' + tag + '>\n' + pad + '<ol>\n' +
+      r.steps.map(function (x, i) {
+        // id matches the HowToStep url in the Recipe JSON-LD.
+        return pad + '  <li id="' + esc(stepAnchor(r, i)) + '">' + inlineMd(b, x) + '</li>';
+      }).join('\n') +
+      '\n' + pad + '</ol>\n' +
+      (r.tip ? pad + '<p class="recipe-tip">' + inlineMd(b, r.tip) + '</p>\n' : '') +
+      pad + '<button class="print-btn" type="button">🖨 Print recipe</button>\n';
+  }
+
   function renderRecipes(data) {
     const b = data.brand, rp = data.recipesPage;
+    const paged = recipePages(data);
     const jsonLd = ld({
       '@context': 'https://schema.org',
       '@graph': [breadcrumbLd(data, 'Recipes', 'recipes.html')].concat(
-        data.recipes.map(function (r) {
-          return {
-            '@type': 'Recipe', name: r.schemaName || r.name,
-            image: b.siteUrl + '/' + r.image,
-            description: r.schemaDesc || r.cardDesc,
-            inLanguage: 'en',
-            recipeCategory: r.recipeCategory || undefined,
-            totalTime: r.totalISO, recipeYield: r.yield, recipeCuisine: r.cuisine,
-            recipeIngredient: r.ingredients.map(plainMd),
-            keywords: r.keywords || undefined,
-            recipeInstructions: r.steps.map(function (s, i) {
-              return {
-                '@type': 'HowToStep',
-                name: stepName(s),
-                text: plainMd(s),
-                url: b.siteUrl + pageUrl('recipes.html') + '#' + stepAnchor(r, i)
-              };
-            }),
-            // DELIBERATELY ABSENT, do not "fix" these:
-            //   aggregateRating - we have no real reviews. Fabricated rating
-            //     markup risks a Google manual action and CLAUDE.md forbids it.
-            //   nutrition - estimated calorie figures presented as structured
-            //     data would be invented. Add only after real per-recipe
-            //     calculation.
-            //   video, and per-step image - the media does not exist. Do not
-            //     substitute stock or placeholder assets.
-            // Google reports all three as "missing" non-critical items. That is
-            // expected and accepted.
-            author: { '@type': 'Organization', name: b.name }
-          };
+        data.recipes.filter(function (r) { return paged.indexOf(r) === -1; }).map(function (r) {
+          return recipeLd(data, r, b.siteUrl + pageUrl('recipes.html'));
         })
-      )
+      ).concat(paged.length ? [{
+        '@type': 'ItemList',
+        itemListElement: paged.map(function (r, i) {
+          return { '@type': 'ListItem', position: i + 1, url: recipeUrl(b, r) };
+        })
+      }] : [])
     });
 
     const cards = data.recipes.map(function (r, i) {
+      var own = paged.indexOf(r) !== -1;
       return '        <!-- ' + (i + 1) + '. ' + r.name + ' -->\n' +
         '        <article class="card recipe-card">\n' +
-        '          <div class="p-img"><img src="' + esc(asset(r.image)) + '" alt="' + esc(r.imageAlt) + '" loading="lazy" width="400" height="250"></div>\n' +
+        '          <div class="p-img">' + (own ? '<a href="' + esc(recipeHref(r)) + '">' : '') +
+        '<img src="' + esc(asset(r.image)) + '" alt="' + esc(r.imageAlt) + '" loading="lazy" width="400" height="250">' + (own ? '</a>' : '') + '</div>\n' +
         '          <div class="recipe-body">\n' +
         '            <div class="recipe-meta"><span>⏱ ' + esc(r.timeLabel) + '</span><span>' + esc(r.cuisineLabel) + '</span><span>' + esc(r.servesLabel) + '</span></div>\n' +
-        '            <h2 style="font-size:22px;margin:0;">' + esc(r.name) + '</h2>\n' +
+        '            <h2 style="font-size:22px;margin:0;">' + (own ? '<a href="' + esc(recipeHref(r)) + '">' + esc(r.name) + '</a>' : esc(r.name)) + '</h2>\n' +
         '            <p>' + esc(r.cardDesc) + '</p>\n' +
-        '            <details class="recipe-detail">\n' +
-        '              <summary>View full recipe</summary>\n' +
-        '              <h3>Ingredients</h3>\n              <ul>\n' +
-        r.ingredients.map(function (x) { return '                <li>' + inlineMd(b, x) + '</li>'; }).join('\n') +
-        '\n              </ul>\n              <h3>Method</h3>\n              <ol>\n' +
-        r.steps.map(function (x, i) {
-          // id matches the HowToStep url in the Recipe JSON-LD above.
-          return '                <li id="' + esc(stepAnchor(r, i)) + '">' + inlineMd(b, x) + '</li>';
-        }).join('\n') +
-        '\n              </ol>\n' +
-        (r.tip ? '              <p class="recipe-tip">' + inlineMd(b, r.tip) + '</p>\n' : '') +
-        '              <button class="print-btn" type="button">🖨 Print recipe</button>\n' +
-        '            </details>\n          </div>\n        </article>';
+        (own
+          ? '            <a class="p-detail-link" href="' + esc(recipeHref(r)) + '">View full recipe →</a>\n'
+          : '            <details class="recipe-detail">\n' +
+            '              <summary>View full recipe</summary>\n' +
+            recipeMethod(b, r, 'h3', '              ') +
+            '            </details>\n') +
+        '          </div>\n        </article>';
     }).join('\n\n');
 
     const g = rp.golden;
@@ -1644,6 +1765,84 @@
       cards + '\n\n      </div>\n    </div>\n  </section>\n' +
       golden + '</main>\n\n' +
       footer(data, 'recipes');
+  }
+
+  /* ---------- recipes/<slug>/ ---------- */
+
+  function renderRecipePage(data, r) {
+    var b = data.brand, url = recipeUrl(b, r);
+    var faq = (r.pageFaq || []).filter(function (qa) { return qa && qa.q && qa.a; });
+    var seo = {
+      title: r.pageTitle || ((r.pageH1 || r.name) + ' | ' + b.name),
+      description: r.pageDescription || r.schemaDesc || r.cardDesc,
+      ogTitle: r.pageTitle || r.pageH1 || r.name,
+      ogDescription: r.pageDescription || r.cardDesc
+    };
+    var jsonLd = ld({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: b.siteUrl + '/' },
+            { '@type': 'ListItem', position: 2, name: 'Recipes', item: b.siteUrl + pageUrl('recipes.html') },
+            { '@type': 'ListItem', position: 3, name: r.pageH1 || r.name, item: url }
+          ]
+        },
+        recipeLd(data, r, url, url)
+      ].concat(faq.length ? [{
+        '@type': 'FAQPage',
+        mainEntity: faq.map(function (qa) {
+          return { '@type': 'Question', name: qa.q, acceptedAnswer: { '@type': 'Answer', text: plainMd(qa.a) } };
+        })
+      }] : [])
+    });
+
+    var sections = (r.pageSections || []).filter(function (s) { return s && s.heading && s.body; }).map(function (s) {
+      return '          <h2>' + esc(s.heading) + '</h2>\n' + bodyToHtml(b, s.body);
+    }).join('\n');
+    var questions = faq.length
+      ? '          <h2>Questions</h2>\n' + faq.map(function (qa) {
+          return '          <h3>' + esc(qa.q) + '</h3>\n          <p>' + inlineMd(b, qa.a) + '</p>';
+        }).join('\n') + '\n'
+      : '';
+    // Names only: this page is shared by both stores, so a price here would
+    // be in the wrong currency for one of them. The product page has it.
+    var prods = (r.pageProducts || []).map(function (id) {
+      return (data.products || []).filter(function (p) { return p.id === id; })[0];
+    }).filter(Boolean);
+    var buy = prods.length
+      ? '          <h2>Saffron for this recipe</h2>\n          <ul class="related-products">\n' +
+        prods.map(function (p) {
+          var pv = productView(p);
+          var note = p.status === 'out_of_stock' ? ' (out of stock)' : (p.status === 'coming_soon' ? ' (coming soon)' : '');
+          return '            <li><a href="' + esc(productHref(p)) + '">' + esc(pv.name) + '</a>' + note + '</li>';
+        }).join('\n') + '\n          </ul>\n'
+      : '';
+    var others = recipePages(data).filter(function (x) { return x.id !== r.id; });
+    var more =
+      '\n  <section class="section-alt">\n    <div class="container">\n' +
+      '      <h2>More saffron recipes</h2>\n      <ul class="related-products">\n' +
+      others.map(function (x) {
+        return '        <li><a href="' + esc(recipeHref(x)) + '">' + esc(x.pageH1 || x.name) + '</a></li>';
+      }).join('\n') + (others.length ? '\n' : '') +
+      '        <li><a href="' + pageUrl('recipes.html') + '">All recipes</a></li>\n' +
+      '      </ul>\n    </div>\n  </section>\n';
+
+    return head(data, { seo: seo, url: url, ogImage: r.image, jsonLd: jsonLd }, { appleIcon: true }) +
+      header(data, 'recipes.html') +
+      '\n<main id="main">\n' + breadcrumbs(r.pageH1 || r.name, { label: 'Recipes', href: 'recipes.html' }) +
+      '\n  <section style="padding-top:24px;">\n    <div class="container">\n' +
+      '        <article class="recipe-page pd-more">\n' +
+      '          <div class="recipe-meta"><span>⏱ ' + esc(r.timeLabel) + '</span><span>' + esc(r.cuisineLabel) + '</span><span>' + esc(r.servesLabel) + '</span></div>\n' +
+      '          <h1>' + esc(r.pageH1 || r.name) + '</h1>\n' +
+      (r.pageIntro ? '          <p class="recipe-intro">' + inlineMd(b, r.pageIntro) + '</p>\n' : '') +
+      '          <div class="blog-img"><img src="' + esc(asset(r.image)) + '" alt="' + esc(r.imageAlt) + '" width="800" height="500" fetchpriority="high"></div>\n' +
+      recipeMethod(b, r, 'h2', '          ') +
+      (sections ? sections + '\n' : '') + questions + buy +
+      '        </article>\n' +
+      '    </div>\n  </section>\n' + more + '</main>\n\n' +
+      footer(data, 'recipe');
   }
 
   /* ---------- blogs.html ---------- */
@@ -2127,6 +2326,7 @@
       url(u + IN_PREFIX + pageUrl('products.html'), 'weekly', '0.8') + '\n' +
       data.products.map(function (p) { return url(inUrl(productUrl(data.brand, p), u), 'monthly', '0.7'); }).join('\n') + '\n' +
       url(u + pageUrl('recipes.html'), 'monthly', '0.8') + '\n' +
+      recipePages(data).map(function (r) { return url(recipeUrl(data.brand, r), 'monthly', '0.7') + '\n'; }).join('') +
       url(u + pageUrl('blogs.html'), 'monthly', '0.8') + '\n' +
       livePosts(data).map(function (p) { return url(postUrl(data.brand, p), 'monthly', '0.6'); }).join('\n') + '\n' +
       Object.keys(data.policies || {}).map(function (k) {
@@ -2172,6 +2372,9 @@
       '- [Home](' + u + pageUrl('index.html') + '): Products, ordering information, FAQ, and the brand story.\n' +
       '- [Products](' + u + pageUrl('products.html') + '): ' + catalogue + '\n' +
       '- [Recipes](' + u + pageUrl('recipes.html') + '): Tested saffron recipes: ' + recipeNames + '.\n' +
+      recipePages(data).map(function (r) {
+        return '- [' + (r.pageH1 || r.name) + '](' + recipeUrl(b, r) + '): ' + (r.pageDescription || r.cardDesc) + '\n';
+      }).join('') +
       '- [Blog](' + u + pageUrl('blogs.html') + '): Index of every article below.\n' +
       Object.keys(data.policies || {}).map(function (k) {
         var pol = data.policies[k];
@@ -2182,7 +2385,11 @@
 
   /* ---------- public API ---------- */
 
-  function renderAll(data) {
+  function renderAll(raw) {
+    // Prices go into the copy once per store: the international copy here,
+    // the India copy below from the raw data, so forStore() never converts a
+    // figure that was already filled in (fillPrices).
+    var data = fillPrices(raw);
     var out = {
       'index.html': renderIndex(data),
       'products.html': renderProducts(data),
@@ -2205,7 +2412,7 @@
     });
     if (data.order) out['order/index.html'] = renderOrderPage(data);
     // India store: the pages that show prices, rendered from India data.
-    var din = forStore(data, 'in'), site = data.brand.siteUrl;
+    var din = fillPrices(forStore(raw, 'in')), site = data.brand.siteUrl;
     out['in/index.html'] = localiseIn(renderIndex(din), site);
     out['in/products.html'] = localiseIn(renderProducts(din), site);
     (din.products || []).forEach(function (p) {
@@ -2214,6 +2421,10 @@
     // Drafts emit no page at all, same gate as the index and the sitemap.
     livePosts(data).forEach(function (p) {
       out[postPath(p) + 'index.html'] = renderPostPage(data, p);
+    });
+    // Shared by both stores, like the blog: no India twin.
+    recipePages(data).forEach(function (r) {
+      out[recipePath(r) + 'index.html'] = renderRecipePage(data, r);
     });
     return out;
   }
@@ -2224,7 +2435,8 @@
     productView: productView, productSlug: productSlug, productUrl: productUrl,
     renderIndex: renderIndex, renderProducts: renderProducts,
     renderProductDetail: renderProductDetail,
-    renderRecipes: renderRecipes, renderBlogs: renderBlogs,
+    renderRecipes: renderRecipes, renderRecipePage: renderRecipePage, renderBlogs: renderBlogs,
+    fillPrices: fillPrices,
     renderPostPage: renderPostPage, postSlug: postSlug, postUrl: postUrl,
     checkerHtml: checkerHtml, bodyWithChecker: bodyWithChecker,
     render404: render404, renderSitemap: renderSitemap,

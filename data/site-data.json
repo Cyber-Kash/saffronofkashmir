@@ -114,17 +114,19 @@
     "privacyLastUpdated": "2026-08-09",
     "home": {
       "title": "Saffron of Kashmir | Buy Pure Mongra Saffron from Pampore",
-      "titleIn": "Saffron of Kashmir India | Buy Mongra Kesar from Pampore",
+      "titleIn": "Pure Kashmiri Kesar from Pampore | Saffron of Kashmir India",
       "description": "Buy authentic Kashmiri Mongra saffron direct from Pampore. Lab tested to ISO 3632 Category I, NABL-accredited lab report. Order online, from AED 65.",
       "ogTitle": "Saffron of Kashmir | Pure Mongra Saffron from Pampore",
-      "ogDescription": "Authentic Kashmiri Mongra saffron, grown and packed in Pampore. Lab tested to ISO 3632 Category I. Order online or on WhatsApp."
+      "ogDescription": "Authentic Kashmiri Mongra saffron, grown and packed in Pampore. Lab tested to ISO 3632 Category I. Order online or on WhatsApp.",
+      "descriptionIn": "Kashmiri Mongra kesar packed in Pampore, from {perGramFrom} a gram. Lab tested to ISO 3632 Category I. 3-5 business days across India."
     },
     "products": {
       "title": "Mongra Saffron, Honey, Oil & Kahwa | Saffron of Kashmir",
-      "titleIn": "Mongra Kesar, Honey, Oil & Kahwa | Saffron of Kashmir India",
+      "titleIn": "Kashmiri Kesar Price: {perGramRange} per Gram | Saffron of Kashmir",
       "description": "Shop Kashmiri Mongra saffron tins (2g AED 65, 5g AED 160, 10g AED 300), saffron honey, saffron oil & Kahwa blend. Lab tested to ISO 3632 Category I.",
       "ogTitle": "Products - Pure Mongra Saffron | Saffron of Kashmir",
-      "ogDescription": "Mongra saffron tins, saffron honey, saffron oil, and Kashmiri Kahwa blend. Lab tested to ISO 3632 Category I. Grown and packed in Pampore."
+      "ogDescription": "Mongra saffron tins, saffron honey, saffron oil, and Kashmiri Kahwa blend. Lab tested to ISO 3632 Category I. Grown and packed in Pampore.",
+      "descriptionIn": "Kashmiri Mongra kesar price: 2g {price:royal-mongra-2g}, 5g {price:collectors-tin-5g}, 10g {price:heritage-reserve-10g}, so {perGramRange} a gram. Lab tested to ISO 3632 Category I."
     },
     "recipes": {
       "title": "Kashmiri Saffron Recipes | Saffron of Kashmir",
@@ -155,7 +157,8 @@
       "No minimum order"
     ],
     "image": "slider4-1.webp",
-    "imageAlt": "Hand-picking saffron crocus flowers in the fields of Pampore, Kashmir"
+    "imageAlt": "Hand-picking saffron crocus flowers in the fields of Pampore, Kashmir",
+    "titleIn": "Pure Kashmiri Kesar, Direct from Pampore"
   },
   "whyUs": {
     "eyebrow": "Why Choose Us",
@@ -242,7 +245,10 @@
       "compare": {
         "servings": "30-40",
         "bestFor": "First-time buyers, trying Mongra grade"
-      }
+      },
+      "h1In": "Royal Mongra 2g: Kashmiri Mongra Kesar",
+      "descriptionIn": "2g tin of Kashmiri Mongra kesar for {price}, which is {perGram} a gram. Crimson stigma tips only, lab tested to ISO 3632 Category I. 30-40 dishes.",
+      "descBodyIn": "Pure Kashmiri Mongra kesar (saffron) at {perGram} a gram. Crimson stigma tips only. Lab tested to ISO 3632 Category I."
     },
     {
       "id": "collectors-tin-5g",
@@ -283,7 +289,10 @@
       "compare": {
         "servings": "80-100",
         "bestFor": "Regular home cooking, gifts"
-      }
+      },
+      "h1In": "Collector's Tin 5g: Kashmiri Mongra Kesar",
+      "descriptionIn": "5g collector's tin of Kashmiri Mongra kesar for {price} ({perGram} a gram), ready to give as a gift. Lab tested to ISO 3632 Category I.",
+      "descBodyIn": "Pure Kashmiri Mongra kesar (saffron) at {perGram} a gram. Lab tested to ISO 3632 Category I."
     },
     {
       "id": "heritage-reserve-10g",
@@ -328,7 +337,10 @@
       "compare": {
         "servings": "160-200",
         "bestFor": "Restaurants, bulk, corporate gifting"
-      }
+      },
+      "h1In": "Heritage Reserve 10g: Kashmiri Mongra Kesar",
+      "descriptionIn": "10g tin of Kashmiri Mongra kesar for {price} ({perGram} a gram), our lowest price per gram. For restaurants, gifting and daily cooking.",
+      "descBodyIn": "Pure Kashmiri Mongra kesar (saffron) at {perGram} a gram, our lowest price per gram. Lab tested to ISO 3632 Category I."
     },
     {
       "id": "saffron-honey-500ml",
@@ -348,7 +360,9 @@
       "status": "coming_soon",
       "sale": null,
       "specs": [],
-      "compare": null
+      "compare": null,
+      "h1In": "Kashmiri Saffron Honey, 500ml",
+      "titleIn": "Kashmiri Saffron Honey, 500ml | Saffron of Kashmir India"
     },
     {
       "id": "saffron-oil-15ml",
@@ -368,7 +382,9 @@
       "status": "coming_soon",
       "sale": null,
       "specs": [],
-      "compare": null
+      "compare": null,
+      "h1In": "Saffron Almond Oil, 15ml",
+      "titleIn": "Saffron Almond Oil, 15ml | Saffron of Kashmir India"
     },
     {
       "id": "kashmiri-kahwa-blend-100g",
@@ -388,7 +404,11 @@
       "status": "out_of_stock",
       "sale": null,
       "specs": [],
-      "compare": null
+      "compare": null,
+      "h1In": "Kashmiri Kahwa Tea with Saffron, 100g",
+      "titleIn": "Kashmiri Kahwa Tea, 100g Tin | Saffron of Kashmir India",
+      "descriptionIn": "Kashmiri kahwa tea: green tea with Mongra saffron, cardamom, cinnamon and rose petals. 100g tin for {price}.",
+      "recipe": "kahwa"
     }
   ],
   "howItWorks": {
@@ -490,7 +510,9 @@
   },
   "productsPage": {
     "h1": "Buy Kashmiri Mongra Saffron from Pampore",
+    "h1In": "Kashmiri Kesar Price in India",
     "sub": "Every product starts with the same ingredient: pure Mongra grade saffron from Pampore. Order online or on WhatsApp.",
+    "subIn": "Mongra kesar from Pampore at {perGramRange} a gram, and the kahwa, honey and oil we make with it. Order online or on WhatsApp.",
     "filters": [
       {
         "key": "saffron",
@@ -504,7 +526,8 @@
     "allLabel": "All Products",
     "compare": {
       "eyebrow": "Choose Your Size",
-      "heading": "Which Tin Is Right for You?"
+      "heading": "Which Tin Is Right for You?",
+      "headingIn": "Kesar Price per Gram, by Tin"
     },
     "identify": {
       "eyebrow": "Saffron Literacy",
@@ -547,6 +570,31 @@
           "icon": "🏨",
           "title": "Restaurants & bulk",
           "text": "Special pricing for restaurants, hotels, and corporate gifting. [Message us for a quote](wa:Hi! I'd like a bulk quote from Saffron of Kashmir.)."
+        }
+      ]
+    },
+    "priceFaqIn": {
+      "heading": "Kesar price questions",
+      "items": [
+        {
+          "q": "What is the price of 1 gram of Kashmiri kesar?",
+          "a": "Our Mongra kesar works out at {perGramRange} a gram, depending on the tin: {perGram:royal-mongra-2g} in the 2g tin, {perGram:collectors-tin-5g} in the 5g and {perGram:heritage-reserve-10g} in the 10g. The smallest tin is 2g, so we do not sell a single gram."
+        },
+        {
+          "q": "What is the rate of 10 grams of kesar?",
+          "a": "{price:heritage-reserve-10g} for the 10g Heritage Reserve tin, which is {perGram:heritage-reserve-10g} a gram, our lowest price per gram."
+        },
+        {
+          "q": "How much does 1 kg of kesar cost?",
+          "a": "Our largest tin is 10g. At that tin's price, a kilo would come to {kgFrom}. For restaurant or bulk quantities, [ask us for a quote](wa:Hi! I'd like a bulk kesar quote from Saffron of Kashmir.)."
+        },
+        {
+          "q": "Why does Kashmiri kesar cost more than Iranian?",
+          "a": "We sell Kashmiri kesar, so weigh this answer with that in mind. Iran grows most of the world's saffron, Kashmir grows a small share of it, and the land under saffron in Kashmir has been shrinking for decades. A small and falling supply costs more per gram. That says nothing about the quality of any one tin from either country. A lab report does. [What origin actually tells you](/blog/origins-compared/)."
+        },
+        {
+          "q": "How can I check the kesar I bought?",
+          "a": "Ask the seller for the lab report on the lot in your tin and read the crocin, picrocrocin and safranal values: [how to read a saffron lab report](/blog/read-lab-report/). Home tests catch crude dyes and threads that are not saffron at all, but they miss some adulteration: [what each home test can and cannot see](/blog/purity-tests/)."
         }
       ]
     }
@@ -602,7 +650,48 @@
         "Strain into small cups. Add honey or sugar to taste.",
         "Garnish with slivered almonds and a few drops of rose water. Serve immediately."
       ],
-      "tip": "**Saffron tip:** Bloom the threads in 1 tbsp warm water for 10 minutes before brewing for deeper colour. Never add saffron to boiling water - heat above 85°C degrades the aromatic safranal compound."
+      "tip": "**Saffron tip:** Bloom the threads in 1 tbsp warm water for 10 minutes before brewing for deeper colour. Never add saffron to boiling water - heat above 85°C degrades the aromatic safranal compound.",
+      "pageSlug": "kashmiri-kahwa",
+      "pageTitle": "Kashmiri Kahwa Recipe with Saffron | Saffron of Kashmir",
+      "pageH1": "Kashmiri Kahwa Recipe with Saffron",
+      "pageDescription": "Kashmiri kahwa for two cups: green tea brewed with cardamom, cinnamon, cloves and 8-10 Mongra saffron threads, finished with almonds.",
+      "pageIntro": "Kahwa is the green tea Kashmir pours for guests: brewed with whole spices and saffron, lightly sweetened and finished with slivered almonds. It takes 15 minutes and makes two small cups.",
+      "pageSections": [
+        {
+          "heading": "What kahwa is made of",
+          "body": "Green tea, whole green cardamom, a stick of cinnamon, cloves and saffron threads, sweetened with honey or sugar and topped with almonds. Some families add rose water or dried rose petals."
+        },
+        {
+          "heading": "Samovar or saucepan",
+          "body": "Kahwa is traditionally brewed and kept hot in a samovar, a brass or copper urn with a chimney in the middle for hot coals. For two cups a small saucepan does the same job. Keep the heat gentle once the tea goes in."
+        },
+        {
+          "heading": "Which green tea to use",
+          "body": "Loose green tea leaves give the cleanest cup. Steep them for 3 minutes and no longer, or the tea turns bitter and covers the saffron."
+        },
+        {
+          "heading": "How many threads, and why they soak first",
+          "body": "8-10 Mongra threads make two cups. Put them in a tablespoon of warm water for 10 minutes before you brew. The water turns gold, and the whole spoonful goes into the pan with the tea.\n\nKeep the threads out of boiling water. Boiling drives off the aroma first, and in a light drink like this the aroma is most of what saffron adds. [How much saffron to actually use](/blog/how-much-to-use/) has the amounts for other dishes."
+        },
+        {
+          "heading": "Drinking it every day",
+          "body": "In Kashmir many households drink kahwa every day through the winter, often more than once. Whether that suits you is a question about your own health, which is one for your doctor rather than for us. [Why we do not make health claims](/blog/health-claims/)."
+        }
+      ],
+      "pageFaq": [
+        {
+          "q": "Can I make kahwa with a tea bag?",
+          "a": "Yes. Use one green tea bag for two cups and take it out after 3 minutes."
+        },
+        {
+          "q": "Does kahwa have milk in it?",
+          "a": "No. Kahwa is made with water. Kashmir's milk tea is noon chai, which is pink, salted and made with a different tea."
+        }
+      ],
+      "pageProducts": [
+        "royal-mongra-2g",
+        "kashmiri-kahwa-blend-100g"
+      ]
     },
     {
       "id": "zafrani-pulao",
@@ -640,7 +729,40 @@
         "Drizzle the saffron milk over the rice without stirring. Re-cover and steam on the lowest heat 12 more minutes.",
         "Rest 5 minutes, fluff with a fork, and garnish with fried cashews and raisins."
       ],
-      "tip": "**Saffron tip:** Bloom in warm (not hot) milk - about 60°C, warm on the wrist but not scalding. This preserves the aromatics while extracting full colour."
+      "tip": "**Saffron tip:** Bloom in warm (not hot) milk - about 60°C, warm on the wrist but not scalding. This preserves the aromatics while extracting full colour.",
+      "pageSlug": "zafrani-pulao",
+      "pageTitle": "Zafrani Pulao: Kashmiri Saffron Rice | Saffron of Kashmir",
+      "pageH1": "Zafrani Pulao (Kashmiri Saffron Rice)",
+      "pageDescription": "Zafrani pulao for four: aged basmati in ghee with fennel, dried ginger and whole spices, finished with 12-15 Mongra threads in warm milk.",
+      "pageIntro": "Zafrani pulao is the ceremonial rice of Kashmir: aged basmati cooked in ghee with whole spices and fried onions, finished with cashews and raisins. The saffron goes in last, so its colour and smell are still there when the lid comes off.",
+      "pageSections": [
+        {
+          "heading": "How zafrani pulao differs from Kashmiri pulao",
+          "body": "People use the two names loosely. Zafrani means made with zafran, the Persian and Urdu word for saffron, so zafrani pulao is saffron rice. What restaurants call Kashmiri pulao is often a sweeter dish with dried fruit and nuts, and sometimes fresh fruit.\n\nThis recipe is the savoury one. Fennel and dried ginger (sonth) give it the Kashmiri taste, and the only sweetness is the cashews and raisins on top."
+        },
+        {
+          "heading": "The saffron",
+          "body": "12-15 Mongra threads for 2 cups of rice, soaked in 3 tablespoons of warm milk for 20 minutes until the milk turns gold. The milk goes over the rice after it has simmered, without stirring, and the pot then steams for 12 more minutes.\n\nPoured on top this way, the colour sits unevenly, gold in places and pale in others. Fluffing with a fork at the end mixes it as much as you like."
+        },
+        {
+          "heading": "Saffron for biryani",
+          "body": "The same method works for biryani. Scaled from this recipe, that is about 12-15 threads for every 2 cups of rice, or roughly 30-40 threads for a kilo. Soak them in warm milk, and pour the milk over the top layer of rice just before the pot is sealed for dum.\n\nStart at the low end. It is easier to add more next time than to take a harsh edge out of this pot."
+        },
+        {
+          "heading": "Which rice",
+          "body": "Aged basmati holds its shape through the steaming. Soak it for 30 minutes and drain it well before it goes into the ghee, or the grains break when you stir them."
+        }
+      ],
+      "pageFaq": [
+        {
+          "q": "Can I soak the saffron in water instead of milk?",
+          "a": "Yes. Use 3 tablespoons of warm water and the same 20 minutes. Milk adds a little richness, and water gives the same colour."
+        }
+      ],
+      "pageProducts": [
+        "collectors-tin-5g",
+        "heritage-reserve-10g"
+      ]
     },
     {
       "id": "kesar-doodh",
@@ -674,7 +796,44 @@
         "Pour into your cup, add the saffron bloom and honey, and stir gently.",
         "Garnish with slivered pistachios and 2- 3 saffron threads. Drink warm before bed."
       ],
-      "tip": ""
+      "tip": "",
+      "pageSlug": "kesar-doodh",
+      "pageTitle": "Kesar Doodh: Saffron Milk Recipe | Saffron of Kashmir",
+      "pageH1": "Kesar Doodh (Saffron Milk) Recipe",
+      "pageDescription": "Kesar doodh for one cup: soak 8-10 Mongra threads in a spoon of warm milk, then add cardamom and honey. With a kesar badam version.",
+      "pageIntro": "Kesar doodh is warm milk with saffron and cardamom, the evening drink in many Kashmiri and Indian homes. Most recipes skip the step that matters most: soaking the threads in a spoon of warm milk before they go into the cup.",
+      "pageSections": [
+        {
+          "heading": "Why the threads soak first",
+          "body": "Dropped straight into a cup, saffron gives up its colour slowly and unevenly. Soaked for 10 minutes in a tablespoon of warm milk, the threads turn that spoonful deep amber, and the spoonful goes in, threads and all.\n\nWarm, not boiling. Heat the milk for the cup to around 70°C, steaming but not bubbling, and add the saffron once it is in the cup."
+        },
+        {
+          "heading": "How many threads in one cup",
+          "body": "8-10 Mongra threads for a 250ml cup. A weaker saffron needs more threads for the same colour. With a strong saffron, more than that does not make the milk richer. It makes it a little bitter. [How much saffron to actually use](/blog/how-much-to-use/)."
+        },
+        {
+          "heading": "Kesar badam milk",
+          "body": "For kesar badam, soak 8-10 almonds overnight, peel them and grind them to a paste with a splash of milk. Stir the paste into the milk with the cardamom and let it simmer gently for 2 minutes. Take it off the heat, add the soaked saffron and the honey as above, and top with chopped pistachios and almonds."
+        },
+        {
+          "heading": "Warm or cold",
+          "body": "Warm is the traditional way. For a cold glass, make it the same way, let it cool, and keep it in the fridge for an hour. The colour stays the same. The smell is a little quieter when it is cold."
+        }
+      ],
+      "pageFaq": [
+        {
+          "q": "What is saffron milk good for?",
+          "a": "Taste and habit. It is a warm, lightly sweet drink with the floral, honey-like smell of saffron, made in the evening, for guests and at festivals. What it does for your health is a question for your doctor, and [this is why we do not make health claims](/blog/health-claims/)."
+        },
+        {
+          "q": "Can I put saffron straight into hot milk?",
+          "a": "You can, but the same threads give less colour and smell. Ten minutes of soaking in a spoon of warm milk first is the difference."
+        }
+      ],
+      "pageProducts": [
+        "royal-mongra-2g",
+        "collectors-tin-5g"
+      ]
     },
     {
       "id": "machboos",
@@ -1103,7 +1262,7 @@
       "metaTitle": "What Real Saffron Should Cost in 2026",
       "metaDescription": "160 to 180 flowers make one gram, all picked by hand. That fact sets a price floor no seller can go under honestly.",
       "excerpt": "160 to 180 flowers make one gram, all picked by hand. That fact sets a floor no seller can go under honestly.",
-      "body": "160 to 180 flowers make one gram, all picked by hand. That fact sets a floor no seller can go under honestly.\n\nEverything about saffron pricing follows from it.\n\n## The flower arithmetic\n\nOne gram of dried saffron needs 160 to 180 flowers.\n\nEach flower is picked individually, by hand, in a window of a few days when the crop is open. Each one then has its stigmas separated out by hand. There is no machine step anywhere in that sequence, and there is no version of it that scales the way other crops do.\n\nPut the labour in order and it is picking, separating, drying, sorting. Only the drying is not hands-on for its whole duration, and it is the step that decides whether the previous three were worth doing.\n\n## Why supply cannot chase price\n\nCrocus sativus is sterile. It does not set seed.\n\nEvery plant is propagated from corms, which means expanding a field is a slow, physical, manual business rather than a matter of buying more seed. A grower who wants twice the area cannot get it next season at any price.\n\nThat is the cost base. Land, corms, and a very large amount of careful human work compressed into three weeks each autumn. It is also why saffron prices do not behave like prices for crops that can be planted wider in response to demand.\n\n## Reported prices vary widely\n\nAs of August 2026, genuine Kashmiri Mongra retails at roughly ₹380 to ₹600 per gram in India. Lower grades carrying more yellow style run ₹150 to ₹200. Wholesale rates are reported around ₹3.5 to ₹3.6 lakh per kilogram, with retail reaching higher. Sources disagree on the upper end. Below about ₹150 per gram the arithmetic of hand-picking stops working.\n\nWhat we can say beyond the numbers is structural: the gap between the cheapest listings claiming Kashmiri origin and the cost implied by the flower arithmetic is large enough that the two cannot describe the same product.\n\n## Why the cheapest listing is a different product\n\nIf a price only works for bulk saffron produced somewhere with far more land and far lower labour cost, then that is probably what it is.\n\nThis is the same arithmetic we wrote about in the piece on how much genuine Kashmiri saffron can possibly exist. Kashmir has about 3,665 hectares, down from 5,707 in the late 1990s. That is the ceiling on the whole supply. A cheap, plentiful, always-in-stock Kashmiri saffron is a contradiction in terms.\n\nThere is a middle case too, and it is more common than outright substitution: a little genuine material blended into a lot of cheaper material, priced between the two. Everything in the tin is saffron. Most of the weight is not from where the label says.\n\n## What you are paying for at each band\n\nRoughly, moving up in price, you are buying these things in order:\n\n- Actual saffron rather than safflower, marigold or dyed corn silk.\n- Stigma tips only, rather than the yellow style padding out the weight.\n- A tested batch, with crocin, picrocrocin and safranal numbers you can read.\n- A named origin with a lot number attached to it.\n\nEach of those costs money to deliver. Testing costs money. Sorting to tips only costs labour and throws away weight that a lower grade would have sold you. A seller providing all four cannot match a seller providing none, and should not try.\n\n## Weight against potency\n\nThis is the part most price comparisons miss.\n\nA gram of Category I saffron with a high crocin value does more work than a gram of a weaker grade. You use fewer threads to get the same colour and taste, so the cost per dish is lower than the cost per gram suggests.\n\nComparing two tins by price per gram alone assumes they are the same material. They are not. The three ISO 3632 numbers are what make the comparison real, which is why we publish ours.\n\nMoisture belongs in this calculation as well. The standard allows up to 12 percent, and a batch at the top of that range is selling you more water and fewer threads than a drier one at the same weight.\n\n## The right unit\n\nPrice per gram is the unit everyone shops on and it is the wrong one.\n\nPrice per serving is closer, because it accounts for potency. Our 2g tin is AED 65 and gives 30 to 40 servings, counting a serving as one dish of rice for four. Work that through and the cost of saffron in a given dish is smaller than the tin price makes people expect.\n\nThe tin price is what causes hesitation. The per-plate cost almost never does.\n\n## Our prices\n\nOur tins start at AED 65 for 2g, and the current range is on the [products page](/products). The larger tins give a better price per gram, which is the only discount that exists here, because the underlying cost does not fall.\n\nWe are not going to argue that our price is low. It is not. The flower arithmetic does not allow a low price for this product, and anyone offering one is solving that problem some other way.\n\n## Price stability\n\nSaffron prices do not fall the way prices for scalable crops do, and it is worth understanding why before waiting for a sale.\n\nThe land is fixed in the short run and shrinking in the long run, from 5,707 hectares in the late 1990s to about 3,665 as of 2025. The plant is sterile and propagated from corms. The harvest is three weeks of hand labour. None of those respond to a price signal within a season.\n\nSo a large discount on genuine Kashmiri saffron is not a bargain appearing. It is a question about what is in the tin.\n\n## The one question\n\nIf you take one thing from this: ask what the crocin value is, and ask for the lot number.\n\nA price without those two numbers is a price for an unknown quantity, and an unknown quantity is always cheaper."
+      "body": "160 to 180 flowers make one gram, all picked by hand. That fact sets a floor no seller can go under honestly.\n\nEverything about saffron pricing follows from it.\n\n## The flower arithmetic\n\nOne gram of dried saffron needs 160 to 180 flowers.\n\nEach flower is picked individually, by hand, in a window of a few days when the crop is open. Each one then has its stigmas separated out by hand. There is no machine step anywhere in that sequence, and there is no version of it that scales the way other crops do.\n\nPut the labour in order and it is picking, separating, drying, sorting. Only the drying is not hands-on for its whole duration, and it is the step that decides whether the previous three were worth doing.\n\n## Why supply cannot chase price\n\nCrocus sativus is sterile. It does not set seed.\n\nEvery plant is propagated from corms, which means expanding a field is a slow, physical, manual business rather than a matter of buying more seed. A grower who wants twice the area cannot get it next season at any price.\n\nThat is the cost base. Land, corms, and a very large amount of careful human work compressed into three weeks each autumn. It is also why saffron prices do not behave like prices for crops that can be planted wider in response to demand.\n\n## Reported prices vary widely\n\nAs of August 2026, genuine Kashmiri Mongra retails at roughly ₹380 to ₹600 per gram in India. Lower grades carrying more yellow style run ₹150 to ₹200. Wholesale rates are reported around ₹3.5 to ₹3.6 lakh per kilogram, with retail reaching higher. Sources disagree on the upper end. Below about ₹150 per gram the arithmetic of hand-picking stops working.\n\nWhat we can say beyond the numbers is structural: the gap between the cheapest listings claiming Kashmiri origin and the cost implied by the flower arithmetic is large enough that the two cannot describe the same product.\n\n## Why the cheapest listing is a different product\n\nIf a price only works for bulk saffron produced somewhere with far more land and far lower labour cost, then that is probably what it is.\n\nThis is the same arithmetic we wrote about in the piece on how much genuine Kashmiri saffron can possibly exist. Kashmir has about 3,665 hectares, down from 5,707 in the late 1990s. That is the ceiling on the whole supply. A cheap, plentiful, always-in-stock Kashmiri saffron is a contradiction in terms.\n\nThere is a middle case too, and it is more common than outright substitution: a little genuine material blended into a lot of cheaper material, priced between the two. Everything in the tin is saffron. Most of the weight is not from where the label says.\n\n## What you are paying for at each band\n\nRoughly, moving up in price, you are buying these things in order:\n\n- Actual saffron rather than safflower, marigold or dyed corn silk.\n- Stigma tips only, rather than the yellow style padding out the weight.\n- A tested batch, with crocin, picrocrocin and safranal numbers you can read.\n- A named origin with a lot number attached to it.\n\nEach of those costs money to deliver. Testing costs money. Sorting to tips only costs labour and throws away weight that a lower grade would have sold you. A seller providing all four cannot match a seller providing none, and should not try.\n\n## Weight against potency\n\nThis is the part most price comparisons miss.\n\nA gram of Category I saffron with a high crocin value does more work than a gram of a weaker grade. You use fewer threads to get the same colour and taste, so the cost per dish is lower than the cost per gram suggests.\n\nComparing two tins by price per gram alone assumes they are the same material. They are not. The three ISO 3632 numbers are what make the comparison real, which is why we publish ours.\n\nMoisture belongs in this calculation as well. The standard allows up to 12 percent, and a batch at the top of that range is selling you more water and fewer threads than a drier one at the same weight.\n\n## The right unit\n\nPrice per gram is the unit everyone shops on and it is the wrong one.\n\nPrice per serving is closer, because it accounts for potency. Our 2g tin is AED 65 and gives 30 to 40 servings, counting a serving as one dish of rice for four. Work that through and the cost of saffron in a given dish is smaller than the tin price makes people expect.\n\nThe tin price is what causes hesitation. The per-plate cost almost never does.\n\n## Our prices\n\nOur tins start at {price:royal-mongra-2g} for 2g, or {priceIn:royal-mongra-2g} for delivery in India, and the current range is on the [products page](/products). The larger tins give a better price per gram, which is the only discount that exists here, because the underlying cost does not fall.\n\nWe are not going to argue that our price is low. It is not. The flower arithmetic does not allow a low price for this product, and anyone offering one is solving that problem some other way.\n\n## Price stability\n\nSaffron prices do not fall the way prices for scalable crops do, and it is worth understanding why before waiting for a sale.\n\nThe land is fixed in the short run and shrinking in the long run, from 5,707 hectares in the late 1990s to about 3,665 as of 2025. The plant is sterile and propagated from corms. The harvest is three weeks of hand labour. None of those respond to a price signal within a season.\n\nSo a large discount on genuine Kashmiri saffron is not a bargain appearing. It is a question about what is in the tin.\n\n## The one question\n\nIf you take one thing from this: ask what the crocin value is, and ask for the lot number.\n\nA price without those two numbers is a price for an unknown quantity, and an unknown quantity is always cheaper."
     },
     {
       "id": "grade-names",

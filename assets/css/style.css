@@ -504,6 +504,14 @@ details.read-more h3 { font-size: 18px; color: var(--burgundy); margin-top: 18px
 .pd-more h3 { font-size: 18px; margin: 18px 0 4px; }
 .pd-more p { margin: 0 0 12px; }
 
+/* ---------- Recipe pages (recipes/<slug>/), Dec 2026 ---------- */
+.recipe-page .recipe-meta { margin-bottom: 12px; }
+.recipe-page .recipe-intro { font-size: 18px; color: var(--muted); }
+.recipe-page .blog-img img { display: block; width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; border-radius: var(--radius); margin: 8px 0 4px; }
+.recipe-page ul, .recipe-page ol { padding-left: 22px; }
+.recipe-page li { margin-bottom: 6px; }
+.recipe-page ul.related-products { padding-left: 0; }
+
 /* ── Cart and checkout ─────────────────────────────────── */
 .cart-btn {
   display: inline-flex; align-items: center; gap: 7px; position: relative;
