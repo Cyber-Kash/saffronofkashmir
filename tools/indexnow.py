@@ -43,10 +43,15 @@ Usage
 
 `wait-live` fetches one changed page from the live site until its bytes match
 the commit, so the engines are not invited to crawl the old version. Cloudflare
-serves these files unmodified (checked 17 Dec 2026: three pages, byte-identical
-to the repo). If they ever stop matching, for example because a Cloudflare
-feature starts rewriting HTML, it waits out --timeout, warns, and returns, so
-the pages still go out, only later.
+serves these files unmodified with one exception: Web Analytics adds its beacon
+(`<script ... static.cloudflareinsights.com/beacon...></script>` plus a newline,
+367 bytes on 17 Dec 2026) to any request that looks like a page load, which
+includes one with no Accept header. The first live run sent none, so the page
+never matched and every deploy would have waited the full timeout. The fetch
+now sends `Accept: */*`, which Cloudflare leaves alone, and the beacon is also
+stripped before comparing, so a change in Cloudflare's rules cannot bring the
+stall back. If the page still never matches, it waits out --timeout, warns, and
+returns, so the pages still go out, only later.
 
 `submit` checks that the key file is in the commit and holds the key, then
 POSTs to the shared IndexNow endpoint, which passes the list to every
@@ -71,6 +76,8 @@ SITE = "https://saffronofkashmir.com"
 ENDPOINT = "https://api.indexnow.org/indexnow"
 MAX_URLS = 10000          # IndexNow's limit per request
 UA = "saffronofkashmir-indexnow/1.0 (+https://github.com/Cyber-Kash/saffronofkashmir)"
+# Cloudflare Web Analytics' injected beacon and the newline after it.
+BEACON = re.compile(rb"<script\b[^>]*static\.cloudflareinsights\.com/beacon[^>]*>\s*</script>\n?")
 
 REASONS = {
     400: "the request was malformed",
@@ -172,7 +179,7 @@ def cmd_wait_live(a):
     for u in urls:
         body = show(a.after, path_for(u, a.site))
         if body is not None:
-            probe, want = u, hashlib.sha256(body).hexdigest()
+            probe, want = u, hashlib.sha256(BEACON.sub(b"", body)).hexdigest()
             break
     if probe is None:
         print("no changed page still exists to check against; waiting %ds instead" % a.fallback_wait,
@@ -185,9 +192,10 @@ def cmd_wait_live(a):
     while True:
         try:
             req = urllib.request.Request(live + ("&" if "?" in live else "?") + "indexnow=" + a.after[:12],
-                                         headers={"User-Agent": UA, "Cache-Control": "no-cache"})
+                                         headers={"User-Agent": UA, "Accept": "*/*",
+                                                  "Cache-Control": "no-cache"})
             with urllib.request.urlopen(req, timeout=30) as r:
-                got = hashlib.sha256(r.read()).hexdigest()
+                got = hashlib.sha256(BEACON.sub(b"", r.read())).hexdigest()
             state = "match" if got == want else "old"
         except (urllib.error.URLError, OSError) as e:
             state = "error: %s" % e
