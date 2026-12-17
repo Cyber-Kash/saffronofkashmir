@@ -1657,6 +1657,9 @@
     return '<div class="page-h"><div><h2>SEO &amp; meta</h2><p>Browser-tab titles, Google snippets, and social-share text for each page.</p></div></div>' +
       pages.map(pg => card('🔎', pg[1],
         f('Browser-tab / Google title', 'seo.' + pg[0] + '.title', { hint: 'Aim for ≤ 60 characters.' }) +
+        (pg[0] === 'home' || pg[0] === 'products'
+          ? f('Browser-tab / Google title, India store', 'seo.' + pg[0] + '.titleIn', { hint: 'Used on the /in/ copy of this page. Keep it different from the title above. Aim for ≤ 60 characters.' })
+          : '') +
         f('Google description', 'seo.' + pg[0] + '.description', { type: 'textarea', rows: 2, hint: 'Aim for ≤ 160 characters.' }) +
         '<div class="grid2">' + f('Social-share title', 'seo.' + pg[0] + '.ogTitle') + '</div>' +
         f('Social-share description', 'seo.' + pg[0] + '.ogDescription', { type: 'textarea', rows: 2 })
