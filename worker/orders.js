@@ -229,7 +229,7 @@ export function validateOrder(body) {
   v.notes = text(body.notes, true);
   if (v.notes.length > 1000) e.notes = 'Keep notes under 1,000 characters.';
 
-  if (body.consent !== true) e.consent = 'Tick the box to agree to the privacy policy.';
+  if (body.consent !== true) e.consent = 'Please accept the privacy policy to continue.';
 
   function ref(x) {
     const s = text(x);

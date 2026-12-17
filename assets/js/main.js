@@ -712,7 +712,7 @@
       var s = document.createElement('script');
       s.src = url;
       s.onerror = function () {
-        msgEl.textContent = 'Connection error — please try again.';
+        msgEl.textContent = 'Connection error. Please try again.';
         submitBtn.disabled = false;
       };
       document.head.appendChild(s);
@@ -736,7 +736,7 @@
         shut.forEach(function (d) { d.open = false; });
         return;
       }
-      win.document.write('<html><head><title>Recipe — Saffron of Kashmir</title>' +
+      win.document.write('<html><head><title>Recipe | Saffron of Kashmir</title>' +
         '<style>body{font-family:Georgia,serif;max-width:640px;margin:24px auto;padding:0 16px;color:#222;line-height:1.6}' +
         'img,button,.btn,.print-btn,summary{display:none}h4{text-transform:uppercase;font-size:13px;letter-spacing:.06em;color:#A8842F}</style>' +
         '</head><body>' + clone.innerHTML + '</body></html>');

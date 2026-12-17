@@ -113,7 +113,7 @@
     while (linesBox.firstChild) linesBox.removeChild(linesBox.firstChild);
     if (!cart) {
       linesBox.appendChild(Object.assign(document.createElement('p'), { className: 'co-empty',
-        textContent: 'Your cart could not load. Reload the page, or use the WhatsApp link below.' }));
+        textContent: 'Your cart could not be loaded. Please refresh the page or order on WhatsApp.' }));
       totalsBox.hidden = true;
       return;
     }
@@ -173,7 +173,7 @@
     if (v.area.length < 2) e.area = 'Enter the area or locality.';
     if ((v.country === 'IN' || v.country === 'AE') && v.region.length < 2) e.region = v.country === 'IN' ? 'Enter your state.' : 'Enter your emirate.';
     if (v.country === 'IN' && !/^[1-9][0-9]{5}$/.test(v.postal_code)) e.postal_code = 'Enter the 6-digit PIN code.';
-    if (!v.consent) e.consent = 'Tick the box to agree to the privacy policy.';
+    if (!v.consent) e.consent = 'Please accept the privacy policy to continue.';
     return e;
   }
 
@@ -213,7 +213,7 @@
       setError(k, errors[k]);
       if (!first) first = k === 'items' ? summary : el(k) || (k === 'contact_pref' ? form.querySelector('input[name="contact_pref"]') : null);
     });
-    showAlert(errors.items && Object.keys(errors).length === 1 ? 'Please check your cart.' : 'Please check the fields marked below.');
+    showAlert(errors.items && Object.keys(errors).length === 1 ? 'Please check your cart.' : 'Please correct the highlighted fields.');
     if (first && first.focus) first.focus();
   }
 
@@ -292,12 +292,12 @@
     var errs = localErrors(v);
     if (Object.keys(errs).length) { showErrors(errs); return; }
     if (!v.turnstile) {
-      showAlert('Please wait a moment for the security check under the form to finish, then send again.');
+      showAlert('Please wait for the security check to complete, then try again.');
       return;
     }
     sending = true;
     submit.disabled = true;
-    submit.textContent = 'Sending...';
+    submit.textContent = 'Placing order...';
     fetch('/api/order', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -314,17 +314,17 @@
       resetTurnstile();
       if (out.status === 400 && out.body && out.body.errors) { showErrors(out.body.errors); return; }
       if (out.status === 403 && out.body && out.body.error === 'turnstile') {
-        showAlert('The security check did not pass. Please wait for it to refresh under the form and send again.');
+        showAlert('The security check could not be completed. Please try again in a moment.');
         return;
       }
       if (out.status === 503) {
-        showAlert('The order form is not taking orders yet. Please ' + waLink('order on WhatsApp') + '.');
+        showAlert('Online ordering is not available right now. Please ' + waLink('order on WhatsApp') + '.');
         return;
       }
-      showAlert('Something went wrong and your order was not sent. Please try again, or ' + waLink('order on WhatsApp') + '.');
+      showAlert('Your order could not be placed. Please try again or ' + waLink('order on WhatsApp') + '.');
     }).catch(function () {
       resetTurnstile();
-      showAlert('Your order could not be sent. Check your connection and try again, or ' + waLink('order on WhatsApp') + '.');
+      showAlert('Your order could not be placed. Please check your connection and try again, or ' + waLink('order on WhatsApp') + '.');
     }).then(function () {
       sending = false;
       submit.disabled = false;

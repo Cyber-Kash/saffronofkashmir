@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = 'e5ef27697f55';
+  var BUILD_ID = 'ebc726bcec44';
 
   /* ---------- helpers ---------- */
 
@@ -596,7 +596,7 @@
     });
     var cfg = { v: 1, maxQty: o.maxQuantity || 20, products: list };
     return '<script type="application/json" id="sok-catalog">' + JSON.stringify(cfg).replace(/</g, '\\u003c') + '</script>\n' +
-      '<script src="/assets/js/cart.js?v=1" defer></script>\n';
+      '<script src="/assets/js/cart.js?v=2" defer></script>\n';
   }
   function productActions(data, pv, pos) { return buyActions(data, pv, pos); }
 
@@ -1890,9 +1890,9 @@
     var url = b.siteUrl + '/order/';
     var seo = {
       title: 'Checkout | ' + b.name,
-      description: 'Order Kashmiri Mongra saffron from Pampore. Send the form and our team contacts you ' + promise + ' to confirm the price, delivery and payment.',
+      description: 'Order Kashmiri Mongra saffron from Pampore. Our team contacts you ' + promise + ' to confirm the price, delivery and payment.',
       ogTitle: 'Checkout | ' + b.name,
-      ogDescription: 'Send your order and our team contacts you ' + promise + ' on WhatsApp or email.'
+      ogDescription: 'Place your order and our team contacts you ' + promise + ' on WhatsApp or email.'
     };
     var jsonLd = ld({
       '@context': 'https://schema.org',
@@ -1937,11 +1937,11 @@
       field('building', 'Flat, villa or house number, and building', '<input id="of-building" name="building" type="text" autocomplete="address-line1" maxlength="120" required' + described('building', true) + '>', 'For example, Flat 1204, Lake View Tower.', true) +
       field('street', 'Street', '<input id="of-street" name="street" type="text" autocomplete="address-line2" maxlength="120" required' + described('street') + '>', '', true) +
       field('area', 'Area or locality', '<input id="of-area" name="area" type="text" autocomplete="address-level3" maxlength="120" required' + described('area', true) + '>', 'For example, JLT Cluster X, or Rajbagh.', true) +
-      field('address2', 'Address line 2', '<input id="of-address2" name="address2" type="text" autocomplete="address-line3" maxlength="200"' + described('address2', true) + '>', 'Floor, landmark, or anything else that helps the courier.', false) +
+      field('address2', 'Address line 2', '<input id="of-address2" name="address2" type="text" autocomplete="address-line3" maxlength="200"' + described('address2', true) + '>', 'Floor or nearby landmark.', false) +
       field('city', 'City', '<input id="of-city" name="city" type="text" autocomplete="address-level2" maxlength="80" required' + described('city') + '>', '', true) +
       field('region', 'State or emirate', '<input id="of-region" name="region" type="text" autocomplete="address-level1" maxlength="60" list="of-regions-ae"' + described('region') + '>', '', true) +
       regionLists() +
-      field('postal_code', 'PIN or postal code', '<input id="of-postal_code" name="postal_code" type="text" autocomplete="postal-code" maxlength="12"' + described('postal_code', true) + '>', 'Needed for India. Leave it empty if your area has none.', false) +
+      field('postal_code', 'PIN or postal code', '<input id="of-postal_code" name="postal_code" type="text" autocomplete="postal-code" maxlength="12"' + described('postal_code', true) + '>', 'Required for delivery in India.', false) +
       '          </fieldset>\n' +
       '          <fieldset class="co-step">\n            <legend><span class="co-num">3</span> How we confirm your order</legend>\n' +
       '          <div class="of-field" data-field="contact_pref">\n' +
@@ -1951,7 +1951,7 @@
       '            </div>\n' +
       '            <p class="of-error" id="of-contact_pref-err" hidden></p>\n' +
       '          </div>\n' +
-      field('notes', 'Notes', '<textarea id="of-notes" name="notes" rows="3" maxlength="1000"' + described('notes', true) + '></textarea>', 'A gift message, a good time to deliver, anything else.', false) +
+      field('notes', 'Notes', '<textarea id="of-notes" name="notes" rows="3" maxlength="1000"' + described('notes', true) + '></textarea>', 'Gift message or delivery instructions.', false) +
       '          </fieldset>\n' +
       // Honeypot. Hidden from people and screen readers; bots fill it in.
       '          <div class="of-hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>\n' +
@@ -1966,7 +1966,7 @@
         '          </div>\n' : '') +
       '          <div class="cf-turnstile" data-sitekey="' + esc(o.turnstileSiteKey || '') + '" data-action="order" data-theme="light"></div>\n' +
       '          <button type="submit" class="btn btn-primary of-submit">Place order</button>\n' +
-      '          <p class="of-small">No payment is taken here. For delivery in India the estimate is in rupees. For everywhere else it uses the currency picked at the top of the page. Our team confirms the final amount. See the <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a> for delivery times.</p>\n' +
+      '          <p class="of-small">Prices shown are estimates and exclude delivery. Delivery times are listed in our <a href="' + pageUrl('shipping-policy.html') + '">shipping policy</a>.</p>\n' +
       '        </form>\n';
 
     var summary =
@@ -1976,34 +1976,33 @@
       '          <p class="of-error" id="of-items-err" role="alert" hidden></p>\n' +
       '          <div class="co-totals" id="of-totals" hidden>\n' +
       '            <div class="co-row"><span>Items</span><strong id="of-estimate">AED 0</strong></div>\n' +
-      '            <div class="co-row"><span>Delivery</span><span>Confirmed by our team</span></div>\n' +
+      '            <div class="co-row"><span>Delivery</span><span>To be confirmed</span></div>\n' +
       '          </div>\n' +
-      '          <p class="co-note">Nothing is charged now. We confirm the total and how to pay before anything is sent.</p>\n' +
+      '          <p class="co-note">You pay after we confirm your order.</p>\n' +
       '        </aside>\n';
 
     var done =
       '        <div id="sok-order-done" class="order-done" tabindex="-1" hidden>\n' +
       '          <h2>Order received</h2>\n' +
-      '          <p>Your order <strong id="of-done-id"></strong> is being processed. Our team will contact you on WhatsApp or email ' + esc(promise) + '. Please keep this order ID.</p>\n' +
-      '          <p>We do not send a confirmation email, so write the ID down or take a screenshot now.</p>\n' +
+      '          <p>Your order <strong id="of-done-id"></strong> is being processed. Our team will contact you on WhatsApp or email ' + esc(promise) + '. Please keep your order ID for reference.</p>\n' +
       '          <p id="of-done-total"></p>\n' +
-      '          <p>Have a question, or want it handled sooner? Send the order to us on WhatsApp. It also keeps a copy of the order in your chat.</p>\n' +
+      '          <p>Have a question, or need your order sooner? Message us on WhatsApp.</p>\n' +
       '          <p><a class="btn btn-whatsapp" id="of-done-wa"' + waAttrs(b, 'Hi! My order ID is ORDERID.') + ' data-wa-pos="order-done" target="_blank" rel="noopener">Send my order on WhatsApp</a></p>\n' +
       '        </div>\n';
 
     var scripts = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>\n' +
       // ?v= moves when order.js changes its fields, so a browser holding the
       // old script cannot run it against the new form.
-      '<script src="/assets/js/order.js?v=3" defer></script>\n';
+      '<script src="/assets/js/order.js?v=4" defer></script>\n';
 
     return head(data, { seo: seo, url: url, jsonLd: jsonLd, robots: 'noindex, follow' }) +
       header(data, '') +
       '\n<main id="main">\n' + breadcrumbs('Checkout') +
       '\n  <section style="padding-top:24px;">\n    <div class="container checkout">\n' +
       '        <h1>Checkout</h1>\n' +
-      '        <p class="section-sub">Send this and we will contact you ' + esc(promise) + ' on WhatsApp or email. We confirm the final price, the delivery charge and how to pay before anything is sent.</p>\n' +
+      '        <p class="section-sub">We will contact you ' + esc(promise) + ' on WhatsApp or email to confirm your order, the delivery charge and payment.</p>\n' +
       '        <div class="checkout-grid">\n' + summary + '        <div class="co-main">\n' + form + done +
-      '        <p class="of-alt">Rather order on WhatsApp? <a' + waAttrs(b) + ' data-wa-pos="order-page" target="_blank" rel="noopener">Message us</a> and we will take it from there.</p>\n' +
+      '        <p class="of-alt">Prefer to order on WhatsApp? <a' + waAttrs(b) + ' data-wa-pos="order-page" target="_blank" rel="noopener">Message us</a>.</p>\n' +
       '        </div>\n        </div>\n' +
       '    </div>\n  </section>\n</main>\n\n' +
       footer(data, 'order', scripts);

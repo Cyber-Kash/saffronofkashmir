@@ -190,7 +190,7 @@
     var sub = el('div', 'cart-sub');
     sub.appendChild(el('span', null, 'Items'));
     sub.appendChild(el('strong', 'cart-total'));
-    var note = el('p', 'cart-note', 'Delivery is confirmed by our team. Nothing is charged now: we contact you first on WhatsApp or email.');
+    var note = el('p', 'cart-note', 'Delivery and payment are confirmed with you after you order.');
     var go = el('a', 'btn btn-primary cart-go', 'Checkout');
     go.href = checkoutHref();
     var more = el('button', 'cart-more', 'Continue shopping');
