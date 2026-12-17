@@ -19,7 +19,7 @@
      admin.js compares this value against the build-id.json on the live site
      before publishing, and blocks the publish if they differ. See the 29 Aug
      2026 incident in docs/RESUME.md. */
-  var BUILD_ID = '9d38b37bd2b4';
+  var BUILD_ID = 'bccb02ac23ba';
 
   /* ---------- helpers ---------- */
 
@@ -1837,7 +1837,7 @@
       '          <div class="recipe-meta"><span>⏱ ' + esc(r.timeLabel) + '</span><span>' + esc(r.cuisineLabel) + '</span><span>' + esc(r.servesLabel) + '</span></div>\n' +
       '          <h1>' + esc(r.pageH1 || r.name) + '</h1>\n' +
       (r.pageIntro ? '          <p class="recipe-intro">' + inlineMd(b, r.pageIntro) + '</p>\n' : '') +
-      '          <div class="blog-img"><img src="' + esc(asset(r.image)) + '" alt="' + esc(r.imageAlt) + '" width="800" height="500" fetchpriority="high"></div>\n' +
+      '          <div class="blog-img"><img src="' + esc(asset(r.image)) + '" alt="' + esc(r.imageAlt) + '" width="800" height="600" fetchpriority="high"></div>\n' +
       recipeMethod(b, r, 'h2', '          ') +
       (sections ? sections + '\n' : '') + questions + buy +
       '        </article>\n' +

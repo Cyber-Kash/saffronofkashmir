@@ -237,6 +237,8 @@ table.compare { width: 100%; border-collapse: collapse; background: var(--white)
 /* Recipes */
 .recipe-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 .recipe-card .p-img img { aspect-ratio: 16/10; object-fit: cover; width: 100%; }
+.recipe-card h2 a { color: inherit; text-decoration: none; }
+.recipe-card h2 a:hover { color: var(--burgundy); }
 .recipe-meta { display: flex; gap: 8px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .recipe-meta span { background: var(--cream); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; }
 .recipe-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
@@ -507,7 +509,8 @@ details.read-more h3 { font-size: 18px; color: var(--burgundy); margin-top: 18px
 /* ---------- Recipe pages (recipes/<slug>/), Dec 2026 ---------- */
 .recipe-page .recipe-meta { margin-bottom: 12px; }
 .recipe-page .recipe-intro { font-size: 18px; color: var(--muted); }
-.recipe-page .blog-img img { display: block; width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; border-radius: var(--radius); margin: 8px 0 4px; }
+/* The whole photo at its own shape: the recipe photos are not all one ratio. */
+.recipe-page .blog-img img { display: block; width: auto; max-width: 100%; height: auto; max-height: 560px; border-radius: var(--radius); margin: 8px 0 4px; }
 .recipe-page ul, .recipe-page ol { padding-left: 22px; }
 .recipe-page li { margin-bottom: 6px; }
 .recipe-page ul.related-products { padding-left: 0; }
