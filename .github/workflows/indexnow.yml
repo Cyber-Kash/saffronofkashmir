@@ -1,0 +1,149 @@
+# Tells IndexNow search engines (Bing, Yandex, Seznam, Naver, Yep) which pages
+# a deploy changed, once the new version is live. What gets sent and why is in
+# tools/indexnow.py; this file only decides when it runs.
+#
+# TWO TRIGGERS, because `main` moves two ways:
+#
+#   push to main         a merged pull request. An ordinary push, so this fires.
+#   workflow_run         an admin panel publish. publish-content.yml moves `main`
+#                        with GITHUB_TOKEN, and pushes made with GITHUB_TOKEN start
+#                        no workflows (that is what stops publish and sync from
+#                        triggering each other), so a push trigger alone would
+#                        miss every panel publish. Instead this runs when
+#                        "Publish content" finishes, and only when it succeeded on
+#                        `content`: a failed publish changed nothing live, and the
+#                        proof-content test lane never touches the live site.
+#
+# WHICH COMMITS. For a push, github.event.before. For a publish, the run only
+# knows the commit that went live, so the commit `main` was on before comes from
+# the repository activity API, which records the before and after of every
+# update to `main`. If either is missing or unreachable (a branch's first push,
+# a force push), it falls back to the parent and says so in the log.
+#
+# NOT A REQUIRED CHECK, and it must not become one. Nothing here can block a
+# deploy: it runs after `main` has moved. A red run means the engines did not
+# hear about a change; the site itself is fine.
+#
+# The key is public by design: IndexNow proves ownership by fetching
+# <key>.txt from the site root. tools/indexnow.py refuses to send if that file is
+# missing from the commit. Do not delete it or list it in .assetsignore.
+
+name: IndexNow
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Publish content"]
+    types: [completed]
+  # By hand, from the Actions tab: resend a range, for example after an engine
+  # was down or to test a change to this workflow.
+  workflow_dispatch:
+    inputs:
+      before:
+        description: "Commit before the change (empty: the parent of 'after')"
+        required: false
+      after:
+        description: "Commit that is live (empty: current main)"
+        required: false
+
+permissions:
+  contents: read
+
+# One at a time, in order. Two deploys a minute apart send two lists.
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+env:
+  INDEXNOW_KEY: 154b4940bdda41ea9a8543ae95ac4f23
+
+jobs:
+  indexnow:
+    if: >-
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'content')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Work out which commits to compare
+        id: range
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PUSH_AFTER: ${{ github.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          RUN_AFTER: ${{ github.event.workflow_run.head_sha }}
+          IN_BEFORE: ${{ inputs.before }}
+          IN_AFTER: ${{ inputs.after }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            AFTER="$PUSH_AFTER"
+            BEFORE="$PUSH_BEFORE"
+            HOW="github.event.before"
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
+            AFTER=$(git rev-parse --verify --quiet "${IN_AFTER:-origin/main}^{commit}") \
+              || { echo "::error::'${IN_AFTER}' is not a commit in this repository."; exit 1; }
+            BEFORE="$IN_BEFORE"
+            HOW="the 'before' input"
+          else
+            AFTER="$RUN_AFTER"
+            BEFORE=$(gh api "repos/${GITHUB_REPOSITORY}/activity?ref=refs/heads/main&per_page=50" \
+              --jq "[.[] | select(.after == \"${AFTER}\")][0].before // empty" 2>/dev/null || true)
+            HOW="the activity API"
+          fi
+
+          if ! git merge-base --is-ancestor "$AFTER" origin/main 2>/dev/null; then
+            echo "${AFTER} is not on main, so nothing new is live. Nothing to send."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "::warning::Could not get the previous main commit from ${HOW} (got '${BEFORE}'). Comparing with the parent of ${AFTER} instead, so changes from any earlier commit in the same update are not sent."
+            BEFORE=$(git rev-parse "${AFTER}^")
+            HOW="the parent commit"
+          fi
+
+          echo "Comparing ${BEFORE} -> ${AFTER} (previous commit from ${HOW})."
+          echo "before=${BEFORE}" >> "$GITHUB_OUTPUT"
+          echo "after=${AFTER}" >> "$GITHUB_OUTPUT"
+          echo "skip=0" >> "$GITHUB_OUTPUT"
+
+      - name: List the pages that changed
+        id: list
+        if: steps.range.outputs.skip == '0'
+        run: |
+          python3 tools/indexnow.py urls \
+            --before "${{ steps.range.outputs.before }}" \
+            --after "${{ steps.range.outputs.after }}" > "$RUNNER_TEMP/urls.txt"
+          COUNT=$(grep -c . "$RUNNER_TEMP/urls.txt" || true)
+          echo "count=${COUNT}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### IndexNow"
+            echo ""
+            echo "Commits \`${{ steps.range.outputs.before }}\` to \`${{ steps.range.outputs.after }}\`: ${COUNT} page(s) to send."
+            echo ""
+            sed 's/^/- /' "$RUNNER_TEMP/urls.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/urls.txt"
+
+      - name: Wait until the new version is live
+        if: steps.range.outputs.skip == '0' && steps.list.outputs.count != '0'
+        run: |
+          python3 tools/indexnow.py wait-live \
+            --after "${{ steps.range.outputs.after }}" --urls "$RUNNER_TEMP/urls.txt"
+
+      - name: Send them to IndexNow
+        if: steps.range.outputs.skip == '0' && steps.list.outputs.count != '0'
+        run: |
+          python3 tools/indexnow.py submit \
+            --after "${{ steps.range.outputs.after }}" --urls "$RUNNER_TEMP/urls.txt" \
+            --key "$INDEXNOW_KEY" | tee -a "$GITHUB_STEP_SUMMARY"
